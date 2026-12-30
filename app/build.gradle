@@ -1,0 +1,17 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.navid.banknote'
+    compileSdkVersion 34
+    defaultConfig {
+        applicationId 'com.navid.banknote'
+        minSdkVersion 21
+        targetSdkVersion 34
+        versionCode 14
+        versionName '2.0.7'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
