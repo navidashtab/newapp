@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SelectionLight">
+        <item name="android:colorAccent">#384AD8</item>
+    </style>
+    <style name="SelectionDark">
+        <item name="android:colorAccent">#A9BCFF</item>
+    </style>
+</resources>

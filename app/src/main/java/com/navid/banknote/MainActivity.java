@@ -146,6 +146,27 @@ public final class MainActivity extends Activity {
     LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);l.setGravity(Gravity.CENTER_VERTICAL);l.setClipChildren(false);l.setClipToPadding(false);return l;}
     void weighted(LinearLayout row,View item,float weight){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,weight);p.setMargins(dp(3),0,dp(3),0);row.addView(item,p);}
     TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTypeface(font);t.setTextColor(ink);t.setTextSize(size);t.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);return t;}
+    android.content.Context selectionContext(){
+        return new android.view.ContextThemeWrapper(this,dark?R.style.SelectionDark:R.style.SelectionLight);
+    }
+    void styleSelection(TextView view){
+        view.setHighlightColor((accent & 0x00ffffff) | 0x55000000);
+        if(Build.VERSION.SDK_INT>=29){
+            android.graphics.drawable.Drawable center=view.getTextSelectHandle();
+            android.graphics.drawable.Drawable left=view.getTextSelectHandleLeft();
+            android.graphics.drawable.Drawable right=view.getTextSelectHandleRight();
+            if(center!=null)view.setTextSelectHandle(tintSelectionHandle(center));
+            if(left!=null)view.setTextSelectHandleLeft(tintSelectionHandle(left));
+            if(right!=null)view.setTextSelectHandleRight(tintSelectionHandle(right));
+        }
+    }
+    private android.graphics.drawable.Drawable tintSelectionHandle(android.graphics.drawable.Drawable handle){
+        handle=handle.mutate();handle.setTint(accent);return handle;
+    }
+    TextView selectableText(String s,int size){
+        TextView t=new TextView(selectionContext());t.setText(s);t.setTypeface(font);t.setTextColor(ink);t.setTextSize(size);
+        t.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);t.setTextIsSelectable(true);styleSelection(t);return t;
+    }
     Button button(String s,Runnable action){
         Button b=new Button(this);b.setAllCaps(false);b.setTypeface(font);b.setText(s);b.setTextSize(13);
         b.setTextColor(buttonInk);b.setBackground(pressable(accent,BUTTON_RADIUS,false));b.setMinimumWidth(0);b.setMinWidth(0);
@@ -220,7 +241,7 @@ public final class MainActivity extends Activity {
     }
     private void setCompact(boolean compact,View[] hide){int visibility=compact?View.GONE:View.VISIBLE;for(View v:hide)if(v.getVisibility()!=visibility)v.setVisibility(visibility);}
     EditText field(String label, String value, int decimals, boolean signed, boolean numeric){
-        EditText e=new EditText(this);e.setTypeface(font);e.setTextColor(ink);e.setHintTextColor(dark?0xffc6bccf:0xff655c70);e.setTextSize(15);e.setContentDescription(label);e.setSingleLine(true);
+        EditText e=new EditText(selectionContext());styleSelection(e);e.setTypeface(font);e.setTextColor(ink);e.setHintTextColor(dark?0xffc6bccf:0xff655c70);e.setTextSize(15);e.setContentDescription(label);e.setSingleLine(true);
         if(numeric){
             final String chars="0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٬,"+(decimals>0?".٫":"")+(signed?"+−-":"");
             e.setKeyListener(new NumberKeyListener(){@Override protected char[] getAcceptedChars(){return chars.toCharArray();}
@@ -299,15 +320,17 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(dark?0:(Build.VERSION.SDK_INT>=23?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:0)|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
         root=column();root.setPadding(dp(16),dp(8),dp(16),0);root.setBackground(gradient(0,surface,dark?0xff1b2040:0xfff7f1ff));root.setFocusableInTouchMode(true);setContentView(root);
         LinearLayout bar=row();LinearLayout brand=column();TextView title=text("بانک‌نوت",24);title.setTypeface(font,Typeface.BOLD);brand.addView(title);brand.addView(text("دستیار شمارش وجه نقد",11));weighted(bar,brand,1);
-        Button toolsButton=iconButton(0xf5db,"ابزارها",()->{hideKeyboard();tools.menu();});tint(toolsButton,dark?0xff19493f:0xffc4f5e6,dark?0xffb0f9e5:0xff075446);bar.addView(toolsButton);
+        Button toolsButton=iconButton(0xf5db,"ابزارها",()->{hideKeyboard();tools.menu();});
+        if(Build.VERSION.SDK_INT>=26)toolsButton.setTooltipText(null);
+        tint(toolsButton,dark?0xff19493f:0xffc4f5e6,dark?0xffb0f9e5:0xff075446);bar.addView(toolsButton);
         themeButton=iconButton(dark?0xf5a2:0xf496,dark?"حالت روشن":"حالت تاریک",this::toggleTheme);tint(themeButton,dark?0xff50401f:0xffffe6ad,dark?0xffffe5a1:0xff634300);
         LinearLayout.LayoutParams themeParams=new LinearLayout.LayoutParams(dp(48),-2);themeParams.setMargins(dp(5),0,dp(5),0);bar.addView(themeButton,themeParams);
-        bar.addView(iconButton(0xf505,"راهنما",()->dialog().setTitle("راهنما و درباره").setMessage("هر بسته ۱۰۰ برگ است. برای تغییر مبلغ هر ردیف، ویرایش مبالغ را بزنید.\n\nنوشته‌شده توسط نوید آشتاب").setPositiveButton("بستن",null).show()));spaced(root,bar,4);
+        spaced(root,bar,4);
         LinearLayout summary=column();hero=summary;heroPulse=spring(hero,SpringAnimation.SCALE_X);
         summary.setBackground(gradient(30,dark?0xff30338c:0xff2b45cd,dark?0xff36245c:0xff642daa));summary.setPadding(dp(16),dp(12),dp(16),dp(12));lift(summary,5);
         LinearLayout heroTop=row();TextView caption=text("موجودی شمارش‌شده",14);caption.setTextColor(0xffeff1ff);weighted(heroTop,caption,1);
-        TextView currency=chip(unit,0xffffffff,0x33ffffff);currency.setTextDirection(View.TEXT_DIRECTION_LTR);heroTop.addView(currency);summary.addView(heroTop);
-        LinearLayout head=row();total=text("",29);total.setTypeface(font,Typeface.BOLD);total.setTextColor(Color.WHITE);total.setTextIsSelectable(true);weighted(head,total,1);
+        summary.addView(heroTop);
+        LinearLayout head=row();total=selectableText("",29);total.setTypeface(font,Typeface.BOLD);total.setTextColor(Color.WHITE);weighted(head,total,1);
         Button copy=iconButton(0xf759,"کپی مجموع",()->copy(copyTotal));tint(copy,0x30ffffff,Color.WHITE);head.addView(copy);summary.addView(head);
         LinearLayout meta=row();pieces=chip("",0xffbaffea,0x28ffffff);meta.addView(pieces);summary.addView(meta);spaced(root,summary,13);
         ScrollView scroll=cashScroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout fields=column();fields.setPadding(0,dp(4),0,dp(18));scroll.addView(fields);

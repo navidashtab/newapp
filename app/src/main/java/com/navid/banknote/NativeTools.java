@@ -46,11 +46,13 @@ final class NativeTools {
         android.graphics.drawable.GradientDrawable shape=a.bg(a.surface,0);
         float r=a.dp(30);shape.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
         box.setBackground(shape);box.setPadding(a.dp(18),a.dp(9),a.dp(18),a.dp(16));
-        View grip=new View(a);grip.setBackground(a.bg(a.border(),4));
-        LinearLayout.LayoutParams gripParams=new LinearLayout.LayoutParams(a.dp(36),a.dp(4));
-        gripParams.gravity=android.view.Gravity.CENTER_HORIZONTAL;box.addView(grip,gripParams);
         LinearLayout heading=a.row();TextView title=a.text("ابزارهای بانک‌نوت",20);title.setTypeface(a.font,android.graphics.Typeface.BOLD);
-        a.weighted(heading,title,1);heading.addView(a.iconButton(0xf659,"بستن ابزارها",popup::dismiss));a.spaced(box,heading,8);
+        a.weighted(heading,title,1);heading.addView(a.iconButton(0xf505,"راهنما",()->{
+            popup.dismiss();
+            active=a.dialog().setTitle("راهنما و درباره")
+                .setMessage("هر بسته ۱۰۰ برگ است. برای تغییر مبلغ هر ردیف، ویرایش مبالغ را بزنید.\n\nنوشته‌شده توسط نوید آشتاب")
+                .setNegativeButton("بازگشت به ابزارها",(d,w)->menu()).show();
+        }));a.spaced(box,heading,0);
         int[] glyphs={0xf67f,0xf581,0xf360,0xf3ef,0xf56b};
         String[] labels={"مبدل اعداد","مبلغ به حروف","چک‌یار","اختلاف ساعت","واحد پولی"};
         ScrollView list=new ScrollView(a){
@@ -96,7 +98,7 @@ final class NativeTools {
         active=a.dialog().setTitle(title).setView(b).setNegativeButton("بازگشت به ابزارها",(d,w)->menu()).show();
         return active;
     }
-    TextView output(LinearLayout l){TextView t=a.text("",16);t.setTextIsSelectable(true);t.setPadding(0,a.dp(4),0,a.dp(4));l.addView(t);return t;}
+    TextView output(LinearLayout l){TextView t=a.selectableText("",16);t.setPadding(0,a.dp(4),0,a.dp(4));l.addView(t);return t;}
     Spinner spinner(LinearLayout l, String label, List<String> values,int index){
         if(!label.isEmpty())l.addView(a.text(label,14));
         Spinner s=new Spinner(l.getContext(),Spinner.MODE_DIALOG){
