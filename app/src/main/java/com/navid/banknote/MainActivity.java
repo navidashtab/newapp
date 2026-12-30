@@ -2,6 +2,7 @@ package com.navid.banknote;
 
 import android.app.*;
 import android.content.*;
+import android.content.ClipboardManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
