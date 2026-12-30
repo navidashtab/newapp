@@ -131,7 +131,12 @@ public final class MainActivity extends Activity {
     static String local(String s) {
         StringBuilder b=new StringBuilder(); for(char c:s.toCharArray()) b.append(c>='0'&&c<='9'?(char)('۰'+c-'0'):c); return b.toString();
     }
-    static String fmt(String s) { return local(s.replaceAll("(?<=[0-9])(?=(?:[0-9]{3})+(?:\\.|$))","٬").replace('.', '٫')); }
+    static String fmt(String s) {
+        int dot=s.indexOf('.');
+        String whole=dot<0?s:s.substring(0,dot);
+        String fraction=dot<0?"":"٫"+s.substring(dot+1);
+        return local(whole.replaceAll("(?<=[0-9])(?=(?:[0-9]{3})+$)","٬")+fraction);
+    }
     static String take(String s,int n) { return s.substring(0,Math.min(s.length(),n)); }
     static String normalize(String s,int digits,int decimals) {
         String raw=latin(s).replace('٫','.'); int dot=raw.indexOf('.');
@@ -257,6 +262,24 @@ public final class MainActivity extends Activity {
     interface Change { void accept(String value); }
     static void watch(EditText e,Change f) {
         e.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){} public void onTextChanged(CharSequence s,int start,int before,int count){} public void afterTextChanged(Editable s){f.accept(s.toString());}});
+    }
+    EditText amountField(String label,int decimals,boolean signed){
+        EditText e=field(label,"",decimals,signed,true);
+        final boolean[] formatting={false};
+        watch(e,raw->{
+            if(formatting[0])return;
+            String plain=latin(raw).replace('٫','.').replace('−','-').replace("٬","").replace(",","");
+            if(!plain.matches((signed?"[+-]?":"")+"[0-9]*"+(decimals>0?"(?:\\.[0-9]*)?":"")))return;
+            String shown=fmt(plain);
+            if(raw.equals(shown))return;
+            int at=Math.max(0,e.getSelectionStart());
+            int remaining=raw.substring(0,Math.min(at,raw.length())).replace("٬","").replace(",","").length();
+            int pos=0;
+            while(pos<shown.length()&&remaining>0){if(shown.charAt(pos++)!='٬')remaining--;}
+            formatting[0]=true;
+            try{e.setText(shown);e.setSelection(pos);}finally{formatting[0]=false;}
+        });
+        return e;
     }
     private EditText cashField(String label,String value,int digits,int p,Change update){
         EditText e=field(label,fmt(value),p,false,true); final boolean[] busy={false};

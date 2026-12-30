@@ -157,7 +157,7 @@ final class NativeTools {
         if(whole.length()>21||(whole.isEmpty()&&frac.isEmpty()))return "";
         frac=frac.replaceAll("0+$","");return (m.group(1).equals("-")&&(whole.matches(".*[1-9].*")||!frac.isEmpty())?"منفی ":"")+words(whole)+(frac.isEmpty()?"":" و "+words(frac)+" "+FRACTION[frac.length()])+" "+name(unit);
     }
-    void money(){LinearLayout b=body();Spinner currency=currency(b,"واحد پول",a.wordUnit,false);EditText in=a.field("مبلغ","",6,true,true);b.addView(in);TextView out=output(b);
+    void money(){LinearLayout b=body();Spinner currency=currency(b,"واحد پول",a.wordUnit,false);EditText in=a.amountField("مبلغ",6,true);b.addView(in);TextView out=output(b);
         Button copy=a.button("کپی خروجی",()->a.copy(out.getText().toString()));buttons(b,copy,a.button("پاک کردن",()->in.setText("")));
         Runnable refresh=()->{String raw=in.getText().toString(),s=moneyWords(raw,selected(currency,false));out.setText(s);copy.setEnabled(!s.isEmpty());in.setError(s.isEmpty()&&!raw.isEmpty()?"حداکثر ۲۱ رقم صحیح و ۶ رقم اعشار":null);};
         watch(in,s->refresh.run());listen(currency,()->{a.wordUnit=selected(currency,false);a.save();refresh.run();});refresh.run();show(TOOLS[1],b);
@@ -206,7 +206,7 @@ final class NativeTools {
     void check(){LinearLayout b=body();long[] date={Long.MIN_VALUE};String[] share={"",""};TextView dateOut=a.text("",16);
         final Runnable[] refreshDate=new Runnable[1];
         buttons(b,a.button("انتخاب تاریخ شمسی",()->datePicker(date[0]==Long.MIN_VALUE?today():date[0],x->{date[0]=x;refreshDate[0].run();})),a.button("امروز",()->{date[0]=today();refreshDate[0].run();}));
-        b.addView(dateOut);Spinner unit=spinner(b,"واحد مبلغ چک",Arrays.asList("ریال","تومان"),0);EditText amount=a.field("مبلغ چک","",1,false,true);b.addView(amount);TextView cash=output(b);
+        b.addView(dateOut);Spinner unit=spinner(b,"واحد مبلغ چک",Arrays.asList("ریال","تومان"),0);EditText amount=a.amountField("مبلغ چک",1,false);b.addView(amount);TextView cash=output(b);
         Button copy=a.button("کپی تاریخ و مبلغ",()->a.copy(share[0]+(!share[0].isEmpty()&&!share[1].isEmpty()?"\n\n":"")+share[1]));
         Runnable refresh=()->{share[0]="";String delta="";if(date[0]!=Long.MIN_VALUE){int[] p=parts(date[0]);String n=local(String.format(Locale.US,"%d/%02d/%02d",p[0],p[1],p[2]));String d=words(""+p[2]);d=d.endsWith("سه")?d.substring(0,d.length()-2)+"سوم":d.endsWith("سی")?d+"‌ام":d+"م";
                 share[0]="تاریخ سررسید: "+n+"\nتاریخ به حروف: "+d+" "+MONTHS[p[1]-1]+" "+words(""+p[0]);long gap=date[0]-today();delta="\n"+(gap==0?"سررسید امروز است":local(""+Math.abs(gap))+" روز "+(gap>0?"تا سررسید":"از سررسید گذشته"));}
