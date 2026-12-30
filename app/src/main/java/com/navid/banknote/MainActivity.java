@@ -117,9 +117,9 @@ public final class MainActivity extends Activity {
                 savedBooks.put(pair.getKey(),obj);
             }
             JSONObject obj = new JSONObject().put("values",new JSONArray(Arrays.asList(ir.values)))
-            .put("counts",savedBooks.getJSONObject("IR").getJSONArray("counts")).put("cashLedgers",savedBooks)
-            .put("unit",unit.equals("IRR")?"rial":"toman").put("cashUnit",unit).put("cashUnits",new JSONArray(units))
-            .put("theme",theme).put("wordsCurrency",wordUnit);
+                .put("counts",savedBooks.getJSONObject("IR").getJSONArray("counts")).put("cashLedgers",savedBooks)
+                .put("unit",unit.equals("IRR")?"rial":"toman").put("cashUnit",unit).put("cashUnits",new JSONArray(units))
+                .put("theme",theme).put("wordsCurrency",wordUnit);
             prefs.edit().putString("v2_state",obj.toString()).apply();
         } catch (JSONException e) { toast("ذخیرهٔ تنظیمات انجام نشد."); }
     }
