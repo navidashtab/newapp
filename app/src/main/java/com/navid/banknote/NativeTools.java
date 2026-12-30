@@ -16,6 +16,7 @@ import static com.navid.banknote.MainActivity.*;
 final class NativeTools {
     final MainActivity a;
     AlertDialog active;
+    android.app.Dialog sheet;
     final Handler handler=new Handler(Looper.getMainLooper());
     final List<String> currencies=new ArrayList<>();
     static final String[] TOOLS={"مبدل اعداد","مبلغ به حروف","چک‌یار","اختلاف ساعت","تنظیمات واحد پولی"};
@@ -35,10 +36,52 @@ final class NativeTools {
         Collections.sort(ordered,(x,y)->fa.compare(name(x),name(y)));
         for(String code:ordered)if(!currencies.contains(code))currencies.add(code);
     }
-    void close(){if(active!=null)active.dismiss();}
-    void menu(){close();active=a.dialog().setTitle("ابزارها").setItems(TOOLS,(d,i)->{
-        switch(i){case 0:numbers();break;case 1:money();break;case 2:check();break;case 3:world();break;case 4:settings();break;}
-    }).setNegativeButton("بستن",null).show();active.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);}
+    void close(){if(active!=null){active.dismiss();active=null;}if(sheet!=null){sheet.dismiss();sheet=null;}}
+    void menu(){
+        close();
+        android.app.Dialog popup=new android.app.Dialog(a);
+        sheet=popup;
+        popup.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box=a.column();
+        android.graphics.drawable.GradientDrawable shape=a.bg(a.surface,0);
+        float r=a.dp(30);shape.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
+        box.setBackground(shape);box.setPadding(a.dp(18),a.dp(9),a.dp(18),a.dp(16));
+        View grip=new View(a);grip.setBackground(a.bg(a.border(),4));
+        LinearLayout.LayoutParams gripParams=new LinearLayout.LayoutParams(a.dp(36),a.dp(4));
+        gripParams.gravity=android.view.Gravity.CENTER_HORIZONTAL;box.addView(grip,gripParams);
+        LinearLayout heading=a.row();TextView title=a.text("ابزارهای بانک‌نوت",20);title.setTypeface(a.font,android.graphics.Typeface.BOLD);
+        a.weighted(heading,title,1);heading.addView(a.iconButton(0xf659,"بستن ابزارها",popup::dismiss));a.spaced(box,heading,8);
+        int[] glyphs={0xf67f,0xf581,0xf360,0xf3ef,0xf56b};
+        String[] details={"تبدیل ارقام فارسی و عربی به انگلیسی","نوشتن مبلغ به حروف","آماده‌سازی متن و تاریخ چک","مقایسهٔ ساعت شهرها","انتخاب واحدهای صفحهٔ شمارش"};
+        ScrollView list=new ScrollView(a){
+            @Override protected void onMeasure(int w,int h){
+                int cap=a.dp(Math.max(100,a.getResources().getConfiguration().screenHeightDp-145));
+                if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));
+                super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(cap,View.MeasureSpec.AT_MOST));
+            }
+        };list.setVerticalScrollBarEnabled(false);LinearLayout cards=a.column();list.addView(cards);a.spaced(box,list,2);
+        int subtle=a.dark?0xffcdbfdd:0xff655873;
+        for(int i=0;i<TOOLS.length;i++){
+            final int index=i;
+            LinearLayout card=a.row();card.setMinimumHeight(a.dp(64));card.setPadding(a.dp(10),a.dp(8),a.dp(12),a.dp(8));
+            card.setBackground(a.pressable(a.fieldColor(),21,true));
+            TextView icon=a.text("",20);a.iconLabel(icon,glyphs[i],"");icon.setGravity(android.view.Gravity.CENTER);icon.setTextColor(a.accent);icon.setBackground(a.bg(a.panel,15));
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(icon,new LinearLayout.LayoutParams(a.dp(42),a.dp(42)));
+            LinearLayout words=a.column();words.setPaddingRelative(a.dp(9),0,0,0);words.addView(a.text(TOOLS[i],15));
+            TextView hint=a.text(details[i],12);hint.setTextColor(subtle);words.addView(hint);a.weighted(card,words,1);
+            TextView arrow=a.text("‹",24);arrow.setTextDirection(View.TEXT_DIRECTION_LTR);arrow.setTextColor(subtle);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(arrow);
+            card.setFocusable(true);card.setContentDescription(TOOLS[i]+"، "+details[i]);
+            card.setOnClickListener(v->{popup.dismiss();switch(index){case 0:numbers();break;case 1:money();break;case 2:check();break;case 3:world();break;case 4:settings();break;}});
+            a.spaced(cards,card,6);
+        }
+        popup.setContentView(box);popup.setCanceledOnTouchOutside(true);
+        android.view.Window w=popup.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        w.setGravity(android.view.Gravity.BOTTOM);w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.4f);w.setWindowAnimations(0);
+        popup.setOnDismissListener(d->{if(sheet==popup)sheet=null;});
+        popup.show();w.setLayout(-1,-2);
+        box.setTranslationY(a.dp(48));box.setAlpha(0f);box.animate().translationY(0f).alpha(1f).setDuration(230).start();
+    }
     LinearLayout body(){LinearLayout l=a.column();l.setBackgroundColor(a.surface);l.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));l.setFocusableInTouchMode(true);return l;}
     AlertDialog show(String title,LinearLayout b){
         ScrollView s=new ScrollView(a);s.addView(b);
