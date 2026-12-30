@@ -32,9 +32,9 @@ final class BankDialog {
         LinearLayout card=a.column();card.setFocusableInTouchMode(true);
         card.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));
         card.setBackground(a.outlined(a.surface,30,a.border(),1));
-        LinearLayout header=a.row();header.setPadding(a.dp(8),0,a.dp(6),0);header.setBackground(a.bg(a.panel,22));
+        LinearLayout header=a.row();header.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));header.setBackground(a.bg(a.panel,22));
         TextView heading=a.text(title,18);heading.setTypeface(a.font,Typeface.BOLD);if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        a.weighted(header,heading,1);header.addView(a.iconButton(0xf659,"بستن",dialog::dismiss));card.addView(header);
+        a.weighted(header,heading,1);card.addView(header);
         if(message!=null||body!=null){
             ScrollView scroll=new ScrollView(a);scroll.setClipToPadding(false);
             LinearLayout content=a.column();content.setPadding(a.dp(2),a.dp(6),a.dp(2),a.dp(8));
@@ -42,12 +42,13 @@ final class BankDialog {
             if(body!=null)content.addView(body,new LinearLayout.LayoutParams(-1,-2));
             scroll.addView(content);LinearLayout.LayoutParams area=new LinearLayout.LayoutParams(-1,-2,1f);area.topMargin=a.dp(7);card.addView(scroll,area);
         }
-        if(negative!=null||positive!=null){
-            LinearLayout actions=a.row();
-            if(positive!=null)a.weighted(actions,a.button(positive,()->finish(dialog,onPositive,DialogInterface.BUTTON_POSITIVE)),1);
-            if(negative!=null){android.widget.Button back=a.button(negative,()->finish(dialog,onNegative,DialogInterface.BUTTON_NEGATIVE));a.tint(back,a.panel,a.ink);a.weighted(actions,back,1);}
-            a.spaced(card,actions,8);
+        LinearLayout actions=a.row();
+        if(positive!=null)a.weighted(actions,a.button(positive,()->finish(dialog,onPositive,DialogInterface.BUTTON_POSITIVE)),1);
+        if(negative!=null||positive==null){
+            android.widget.Button back=a.button(negative!=null?negative:"بستن",()->finish(dialog,onNegative,DialogInterface.BUTTON_NEGATIVE));
+            a.tint(back,a.panel,a.ink);a.weighted(actions,back,1);
         }
+        a.spaced(card,actions,8);
         dialog.setContentView(card);dialog.setCanceledOnTouchOutside(true);
         Window w=dialog.getWindow();w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.setGravity(Gravity.CENTER);
         w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.48f);w.setWindowAnimations(0);

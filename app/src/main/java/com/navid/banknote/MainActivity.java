@@ -320,9 +320,14 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(dark?0:(Build.VERSION.SDK_INT>=23?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:0)|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
         root=column();root.setPadding(dp(16),dp(8),dp(16),0);root.setBackground(gradient(0,surface,dark?0xff1b2040:0xfff7f1ff));root.setFocusableInTouchMode(true);setContentView(root);
         LinearLayout bar=row();LinearLayout brand=column();TextView title=text("بانک‌نوت",24);title.setTypeface(font,Typeface.BOLD);brand.addView(title);brand.addView(text("دستیار شمارش وجه نقد",11));weighted(bar,brand,1);
-        Button toolsButton=iconButton(0xf5db,"ابزارها",()->{hideKeyboard();tools.menu();});
-        if(Build.VERSION.SDK_INT>=26)toolsButton.setTooltipText(null);
-        tint(toolsButton,dark?0xff19493f:0xffc4f5e6,dark?0xffb0f9e5:0xff075446);bar.addView(toolsButton);
+        Button toolsButton=button("",()->{hideKeyboard();tools.menu();});
+        iconLabel(toolsButton,0xf5db,"");toolsButton.setTextSize(18);toolsButton.setContentDescription("ابزارها");toolsButton.setWidth(dp(48));
+        toolsButton.setOnTouchListener(null);
+        toolsButton.setBackground(bg(dark?0xff19493f:0xffc4f5e6,BUTTON_RADIUS));
+        toolsButton.setTextColor(dark?0xffb0f9e5:0xff075446);
+        if(Build.VERSION.SDK_INT>=23)toolsButton.setForeground(null);
+        if(Build.VERSION.SDK_INT>=26)toolsButton.setDefaultFocusHighlightEnabled(false);
+        bar.addView(toolsButton);
         themeButton=iconButton(dark?0xf5a2:0xf496,dark?"حالت روشن":"حالت تاریک",this::toggleTheme);tint(themeButton,dark?0xff50401f:0xffffe6ad,dark?0xffffe5a1:0xff634300);
         LinearLayout.LayoutParams themeParams=new LinearLayout.LayoutParams(dp(48),-2);themeParams.setMargins(dp(5),0,dp(5),0);bar.addView(themeButton,themeParams);
         spaced(root,bar,4);
