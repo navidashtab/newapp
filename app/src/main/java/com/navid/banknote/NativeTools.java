@@ -46,7 +46,7 @@ final class NativeTools {
         android.graphics.drawable.GradientDrawable shape=a.bg(a.surface,0);
         float r=a.dp(30);shape.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
         box.setBackground(shape);box.setPadding(a.dp(18),a.dp(9),a.dp(18),a.dp(16));
-        LinearLayout heading=a.row();TextView title=a.text("ابزارهای بانک‌نوت",20);title.setTypeface(a.font,android.graphics.Typeface.BOLD);
+        LinearLayout heading=a.row();TextView title=a.text("ابزارهای پولشمار و چکیار",20);title.setTypeface(a.font,android.graphics.Typeface.BOLD);
         a.weighted(heading,title,1);heading.addView(a.iconButton(0xf505,"راهنما",()->{
             popup.dismiss();
             active=a.dialog().setTitle("راهنما و درباره")
@@ -94,27 +94,39 @@ final class NativeTools {
         }
     }
     LinearLayout body(){LinearLayout l=a.column();l.setBackgroundColor(a.surface);l.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));l.setFocusableInTouchMode(true);return l;}
-    Dialog show(String title,LinearLayout b){
-        active=a.dialog().setTitle(title).setView(b).setNegativeButton("بازگشت به ابزارها",(d,w)->menu()).show();
+    Dialog show(String title,LinearLayout b,View... actions){
+        active=a.dialog().setTitle(title).setHeaderActions(actions).setView(b).setNegativeButton("بازگشت به ابزارها",(d,w)->menu()).show();
         return active;
     }
     TextView output(LinearLayout l){TextView t=a.selectableText("",16);t.setPadding(0,a.dp(4),0,a.dp(4));l.addView(t);return t;}
-    Spinner spinner(LinearLayout l, String label, List<String> values,int index){
-        if(!label.isEmpty())l.addView(a.text(label,14));
+    Spinner spinner(LinearLayout l, String label, List<String> values,int index){return picker(l,label,values,index,null);}
+    Spinner picker(LinearLayout l,String label,List<String> values,int index,List<String> countryCodes){
+        TextView caption=a.text(label,14);if(!label.isEmpty())l.addView(caption);
         Spinner s=new Spinner(l.getContext(),Spinner.MODE_DIALOG){
+            @Override public void setVisibility(int visibility){super.setVisibility(visibility);caption.setVisibility(visibility);}
             @Override public boolean performClick(){
                 if(getCount()==0)return true;
-                ListView choices=new ListView(a);choices.setDividerHeight(0);choices.setAdapter(new ArrayAdapter<Object>(a,android.R.layout.simple_list_item_1){
-                    @Override public int getCount(){return sCount();}
-                    @Override public Object getItem(int p){return choiceAt(p);}
+                List<Integer> matches=new ArrayList<>();for(int i=0;i<getCount();i++)matches.add(i);
+                ListView choices=new ListView(a);choices.setDividerHeight(0);BaseAdapter adapter=new BaseAdapter(){
+                    @Override public int getCount(){return matches.size();}
+                    @Override public Integer getItem(int p){return matches.get(p);}
+                    @Override public long getItemId(int p){return getItem(p);}
                     @Override public View getView(int p,View reused,android.view.ViewGroup parent){
-                        TextView item=a.text(String.valueOf(getItem(p)),15);item.setMinHeight(a.dp(48));item.setPadding(a.dp(12),0,a.dp(12),0);
-                        if(p==currentChoice())item.setBackground(a.bg(a.panel,16));return item;
+                        int index=getItem(p);TextView item=a.text(String.valueOf(choiceAt(index)),15);item.setMinHeight(a.dp(48));item.setPadding(a.dp(12),0,a.dp(12),0);
+                        if(index==currentChoice())item.setBackground(a.bg(a.panel,16));return item;
                     }
-                });
-                int count=Math.min(6,getCount());LinearLayout options=a.column();options.addView(choices,new LinearLayout.LayoutParams(-1,a.dp(count*48)));
+                };choices.setAdapter(adapter);
+                int count=Math.min(6,getCount());LinearLayout options=a.column();
+                if(countryCodes!=null){
+                    LinearLayout search=a.row();TextView icon=a.text("",18);a.iconLabel(icon,0xf52a,"");icon.setPadding(a.dp(8),0,a.dp(8),0);search.addView(icon);
+                    EditText query=a.field("جست‌وجوی کشور","",0,false,false);query.setHint("نام کشور یا کد آن");a.weighted(search,query,1);options.addView(search);
+                    watch(query,raw->{String q=searchKey(raw);matches.clear();for(int i=0;i<countryCodes.size();i++){
+                        String code=countryCodes.get(i);if(searchKey(region(code)).contains(q)||searchKey(new Locale("",code).getDisplayCountry(Locale.ENGLISH)).contains(q)||searchKey(code).contains(q))matches.add(i);
+                    }adapter.notifyDataSetChanged();choices.setSelection(0);});
+                }
+                options.addView(choices,new LinearLayout.LayoutParams(-1,a.dp(count*48)));
                 Dialog picker=a.dialog().setTitle(label.isEmpty()?"انتخاب گزینه":label).setView(options).show();
-                choices.setSelection(Math.max(0,getSelectedItemPosition()));choices.setOnItemClickListener((p,v,index,id)->{setSelection(index);picker.dismiss();});return true;
+                choices.setSelection(Math.max(0,getSelectedItemPosition()));choices.setOnItemClickListener((p,v,i,id)->{setSelection(matches.get(i));picker.dismiss();});return true;
             }
             private int sCount(){return getCount();}
             private Object choiceAt(int p){return getItemAtPosition(p);}
@@ -123,7 +135,10 @@ final class NativeTools {
     }
     void items(Spinner s,List<String> values,int index){
         ArrayAdapter<String> ad=new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,values){
-            @Override public View getView(int p,View v,android.view.ViewGroup parent){TextView t=a.text(getItem(p),15);t.setPadding(a.dp(8),0,a.dp(8),0);return t;}
+            @Override public View getView(int p,View v,android.view.ViewGroup parent){
+                LinearLayout row=a.row();TextView t=a.text(getItem(p),15);a.weighted(row,t,1);
+                TextView arrow=a.text("",14);a.iconLabel(arrow,0xf282,"");arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(arrow);row.setPadding(a.dp(8),0,a.dp(10),0);return row;
+            }
         };
         s.setAdapter(ad);if(index>=0&&index<values.size())s.setSelection(index);
     }
@@ -137,8 +152,15 @@ final class NativeTools {
     }
     String selected(Spinner s,boolean optional){int i=s.getSelectedItemPosition()-(optional?1:0);return i<0?"":currencies.get(i);}
     void buttons(LinearLayout l,Button... buttons){LinearLayout r=a.row();for(Button b:buttons)a.weighted(r,b,1);l.addView(r);}
-    void numbers(){LinearLayout b=body();EditText in=a.field("متن یا عدد ورودی","",0,false,false);in.setSingleLine(false);b.addView(in);TextView out=output(b);
-        Button copy=a.button("کپی خروجی",()->a.copy(out.getText().toString()));copy.setEnabled(false);buttons(b,copy,a.button("پاک کردن",()->in.setText("")));
+    Button action(int glyph,String label,Runnable click){Button b=a.button(label,click);a.iconLabel(b,glyph,label);b.setContentDescription(label);return b;}
+    static String persianDigits(CharSequence text){return local(latin(text.toString()).replaceAll("[^0-9]",""));}
+    void numbers(){LinearLayout b=body();EditText in=a.field("اعداد فارسی","",0,false,false);
+        in.setHint("اعداد فارسی");in.setRawInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        in.setFilters(new android.text.InputFilter[]{(source,start,end,dest,dstart,dend)->{
+            CharSequence part=source.subSequence(start,end);String digits=persianDigits(part);return digits.contentEquals(part)?null:digits;
+        }});
+        b.addView(in);TextView out=output(b);out.setTextDirection(View.TEXT_DIRECTION_LTR);
+        Button copy=action(0xf759,"کپی خروجی",()->a.copy(out.getText().toString()));copy.setEnabled(false);buttons(b,copy,action(0xf78b,"پاک کردن",()->in.setText("")));
         watch(in,s->{out.setText(latin(s));copy.setEnabled(!s.isEmpty());});show(TOOLS[0],b);
     }
     static void append(StringBuilder b,String s){if(s.isEmpty())return;if(b.length()!=0)b.append(" و ");b.append(s);}
@@ -157,10 +179,20 @@ final class NativeTools {
         if(whole.length()>21||(whole.isEmpty()&&frac.isEmpty()))return "";
         frac=frac.replaceAll("0+$","");return (m.group(1).equals("-")&&(whole.matches(".*[1-9].*")||!frac.isEmpty())?"منفی ":"")+words(whole)+(frac.isEmpty()?"":" و "+words(frac)+" "+FRACTION[frac.length()])+" "+name(unit);
     }
-    void money(){LinearLayout b=body();Spinner currency=currency(b,"واحد پول",a.wordUnit,false);EditText in=a.amountField("مبلغ",6,true);b.addView(in);TextView out=output(b);
-        Button copy=a.button("کپی خروجی",()->a.copy(out.getText().toString()));buttons(b,copy,a.button("پاک کردن",()->in.setText("")));
-        Runnable refresh=()->{String raw=in.getText().toString(),s=moneyWords(raw,selected(currency,false));out.setText(s);copy.setEnabled(!s.isEmpty());in.setError(s.isEmpty()&&!raw.isEmpty()?"حداکثر ۲۱ رقم صحیح و ۶ رقم اعشار":null);};
-        watch(in,s->refresh.run());listen(currency,()->{a.wordUnit=selected(currency,false);a.save();refresh.run();});refresh.run();show(TOOLS[1],b);
+    void money(){LinearLayout b=body();List<String> units=new ArrayList<>(a.units);String[] code={a.wordUnit};
+        EditText in=a.amountField("مبلغ",6,true);TextView out=a.selectableText("",16);out.setPadding(0,a.dp(4),0,a.dp(4));
+        Button copy=action(0xf759,"کپی خروجی",()->a.copy(out.getText().toString()));
+        Runnable refresh=()->{String raw=in.getText().toString(),s=moneyWords(raw,code[0]);out.setText(s);copy.setEnabled(!s.isEmpty());in.setError(s.isEmpty()&&!raw.isEmpty()?"حداکثر ۲۱ رقم صحیح و ۶ رقم اعشار":null);};
+        if(units.size()==2){
+            if(!units.contains(code[0]))code[0]=units.get(0);
+            b.addView(a.text("واحد پول",14));LinearLayout toggle=a.row();Button[] segments=new Button[2];
+            Runnable paint=()->{for(int i=0;i<2;i++){boolean on=units.get(i).equals(code[0]);segments[i].setSelected(on);a.tint(segments[i],on?a.accent:a.panel,on?a.buttonInk:a.ink);}};
+            for(int i=0;i<2;i++){String value=units.get(i);segments[i]=a.button(name(value),()->{code[0]=value;a.wordUnit=value;a.save();paint.run();refresh.run();});a.weighted(toggle,segments[i],1);}
+            paint.run();b.addView(toggle);
+        }else{
+            Spinner currency=currency(b,"واحد پول",code[0],false);listen(currency,()->{code[0]=selected(currency,false);a.wordUnit=code[0];a.save();refresh.run();});
+        }
+        b.addView(in);b.addView(out);buttons(b,copy,action(0xf78b,"پاک کردن",()->in.setText("")));watch(in,s->refresh.run());refresh.run();show(TOOLS[1],b);
     }
     void settings(){LinearLayout b=body();boolean iran=a.units.equals(Arrays.asList("IRT","IRR"));
         Spinner mode=spinner(b,"چیدمان واحدهای شمارش",Arrays.asList("ایران — تومان و ریال","تک‌واحدی","دلخواه — دو یا سه واحد"),iran?0:a.units.size()==1?1:2);
@@ -205,26 +237,34 @@ final class NativeTools {
     }
     void check(){LinearLayout b=body();long[] date={Long.MIN_VALUE};String[] share={"",""};TextView dateOut=a.text("",16);
         final Runnable[] refreshDate=new Runnable[1];
-        buttons(b,a.button("انتخاب تاریخ شمسی",()->datePicker(date[0]==Long.MIN_VALUE?today():date[0],x->{date[0]=x;refreshDate[0].run();})),a.button("امروز",()->{date[0]=today();refreshDate[0].run();}));
-        b.addView(dateOut);Spinner unit=spinner(b,"واحد مبلغ چک",Arrays.asList("ریال","تومان"),0);EditText amount=a.amountField("مبلغ چک",1,false);b.addView(amount);TextView cash=output(b);
-        Button copy=a.button("کپی تاریخ و مبلغ",()->a.copy(share[0]+(!share[0].isEmpty()&&!share[1].isEmpty()?"\n\n":"")+share[1]));
+        Button calendar=a.iconButton(0xf1e8,"انتخاب تاریخ شمسی",()->datePicker(date[0]==Long.MIN_VALUE?today():date[0],x->{date[0]=x;refreshDate[0].run();}));
+        Button todayButton=a.iconButton(0xf1e2,"امروز",()->{date[0]=today();refreshDate[0].run();});
+        b.addView(dateOut);boolean[] toman={false};b.addView(a.text("واحد مبلغ چک",14));
+        Button unit=action(0xf282,"ریال",()->{});a.tint(unit,a.panel,a.ink);b.addView(unit);
+        unit.setOnClickListener(v->{PopupMenu menu=new PopupMenu(a,unit);menu.getMenu().add(0,1,0,"ریال");menu.getMenu().add(0,2,1,"تومان");
+            menu.getMenu().setGroupCheckable(0,true,true);menu.getMenu().findItem(toman[0]?2:1).setChecked(true);
+            menu.setOnMenuItemClickListener(item->{toman[0]=item.getItemId()==2;String name=item.getTitle().toString();a.iconLabel(unit,0xf282,name);unit.setContentDescription("واحد مبلغ چک: "+name);refreshDate[0].run();return true;});menu.show();});
+        EditText amount=a.amountField("مبلغ چک",1,false);b.addView(amount);TextView cash=output(b);
+        Button copy=action(0xf759,"کپی تاریخ و مبلغ",()->a.copy(share[0]+(!share[0].isEmpty()&&!share[1].isEmpty()?"\n\n":"")+share[1]));
         Runnable refresh=()->{share[0]="";String delta="";if(date[0]!=Long.MIN_VALUE){int[] p=parts(date[0]);String n=local(String.format(Locale.US,"%d/%02d/%02d",p[0],p[1],p[2]));String d=words(""+p[2]);d=d.endsWith("سه")?d.substring(0,d.length()-2)+"سوم":d.endsWith("سی")?d+"‌ام":d+"م";
                 share[0]="تاریخ سررسید: "+n+"\nتاریخ به حروف: "+d+" "+MONTHS[p[1]-1]+" "+words(""+p[0]);long gap=date[0]-today();delta="\n"+(gap==0?"سررسید امروز است":local(""+Math.abs(gap))+" روز "+(gap>0?"تا سررسید":"از سررسید گذشته"));}
-            dateOut.setText(share[0]+delta);String raw=amount.getText().toString();share[1]=checkMoney(raw,unit.getSelectedItemPosition()==1);cash.setText(share[1]);amount.setError(!raw.isEmpty()&&share[1].isEmpty()?"مبلغ چک معتبر نیست.":null);copy.setEnabled(!share[0].isEmpty()||!share[1].isEmpty());};
-        watch(amount,s->refresh.run());listen(unit,refresh);buttons(b,copy,a.button("پاک کردن",()->{date[0]=Long.MIN_VALUE;amount.setText("");refresh.run();}));
-        refreshDate[0]=refresh;show(TOOLS[2],b);refresh.run();
+            dateOut.setText(share[0]+delta);dateOut.setVisibility(share[0].isEmpty()?View.GONE:View.VISIBLE);String raw=amount.getText().toString();share[1]=checkMoney(raw,toman[0]);cash.setText(share[1]);amount.setError(!raw.isEmpty()&&share[1].isEmpty()?"مبلغ چک معتبر نیست.":null);copy.setEnabled(!share[0].isEmpty()||!share[1].isEmpty());};
+        watch(amount,s->refresh.run());buttons(b,copy,action(0xf78b,"پاک کردن",()->{date[0]=Long.MIN_VALUE;amount.setText("");refresh.run();}));
+        refreshDate[0]=refresh;show(TOOLS[2],b,calendar,todayButton);refresh.run();
     }
     JSONObject zones(){try(InputStream in=a.getAssets().open("timezones.json");ByteArrayOutputStream out=new ByteArrayOutputStream()){
         byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return new JSONObject(out.toString("UTF-8"));
     }catch(Exception e){return new JSONObject();}}
     static String region(String code){return new Locale("",code).getDisplayCountry(FA);}
+    static String searchKey(String s){return s.toLowerCase(Locale.ROOT).replace('ي','ی').replace('ك','ک').replace('أ','ا').replace('آ','ا').replaceAll("[\\s\\p{M}‌-]+","");}
+    static String flag(String code){return code.matches("[A-Z]{2}")?new String(new int[]{0x1f1e6+code.charAt(0)-'A',0x1f1e6+code.charAt(1)-'A'},0,2):"";}
     static String city(String id){switch(id){case "Asia/Tehran":return "تهران";case "Europe/Istanbul":return "استانبول";case "Europe/London":return "لندن";case "America/New_York":return "نیویورک";case "America/Los_Angeles":return "لس‌آنجلس";default:return id.substring(id.lastIndexOf('/')+1).replace('_',' ');}}
     void world(){LinearLayout b=body();JSONObject data=zones();List<String> keys=new ArrayList<>(),labels=new ArrayList<>();Iterator<String> it=data.keys();while(it.hasNext())keys.add(it.next());
         if(keys.isEmpty()){b.addView(a.text("داده‌های مناطق زمانی در دسترس نیست.",16));show(TOOLS[3],b);return;}
-        Collator fa=Collator.getInstance(FA);Collections.sort(keys,(x,y)->fa.compare(region(x),region(y)));for(String k:keys)labels.add(region(k));
+        Collator fa=Collator.getInstance(FA);Collections.sort(keys,(x,y)->fa.compare(region(x),region(y)));for(String k:keys)labels.add(region(k)+"  "+flag(k));
         Set<String> available=new HashSet<>(Arrays.asList(TimeZone.getAvailableIDs()));
         class Side {Spinner country,zone; TextView clock; List<String> ids=new ArrayList<>();
-            Side(String caption,String init){country=spinner(b,caption,labels,keys.indexOf(init));zone=spinner(b,"شهر یا منطقه",Collections.emptyList(),0);clock=output(b);listen(country,this::update);update();}
+            Side(String caption,String init){country=picker(b,caption,labels,Math.max(0,keys.indexOf(init)),keys);zone=spinner(b,"شهر یا منطقه",Collections.emptyList(),0);clock=output(b);listen(country,this::update);update();}
             void update(){int p=country.getSelectedItemPosition();ids.clear();List<String> cities=new ArrayList<>();JSONArray arr=p<0?null:data.optJSONArray(keys.get(p));if(arr!=null)for(int i=0;i<arr.length();i++){String id=arr.optString(i);if(available.contains(id)){ids.add(id);cities.add(city(id));}}items(zone,cities,0);zone.setVisibility(cities.size()>1?View.VISIBLE:View.GONE);}
             TimeZone tz(){int p=zone.getSelectedItemPosition();return p<0||p>=ids.size()?null:TimeZone.getTimeZone(ids.get(p));}
         }

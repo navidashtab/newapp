@@ -342,7 +342,7 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(Build.VERSION.SDK_INT>=23?surface:0xff181321);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT>=26?surface:0xff181321);
         getWindow().getDecorView().setSystemUiVisibility(dark?0:(Build.VERSION.SDK_INT>=23?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:0)|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
         root=column();root.setPadding(dp(16),dp(8),dp(16),0);root.setBackground(gradient(0,surface,dark?0xff1b2040:0xfff7f1ff));root.setFocusableInTouchMode(true);setContentView(root);
-        LinearLayout bar=row();LinearLayout brand=column();TextView title=text("بانک‌نوت",24);title.setTypeface(font,Typeface.BOLD);brand.addView(title);brand.addView(text("دستیار شمارش وجه نقد",11));weighted(bar,brand,1);
+        LinearLayout bar=row();LinearLayout brand=column();TextView title=text("پولشمار و چکیار",21);title.setTypeface(font,Typeface.BOLD);brand.addView(title);brand.addView(text("دستیار شمارش وجه نقد",11));weighted(bar,brand,1);
         Button toolsButton=button("",()->{hideKeyboard();tools.menu();});
         iconLabel(toolsButton,0xf5db,"");toolsButton.setTextSize(18);toolsButton.setContentDescription("ابزارها");toolsButton.setWidth(dp(48));
         toolsButton.setOnTouchListener(null);

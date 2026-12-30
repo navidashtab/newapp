@@ -18,11 +18,13 @@ final class BankDialog {
     private final MainActivity a;
     private String title, message, negative, positive;
     private View body;
+    private View[] headerActions=new View[0];
     private DialogInterface.OnClickListener onNegative, onPositive;
     BankDialog(MainActivity a){this.a=a;}
     BankDialog setTitle(String value){title=value;return this;}
     BankDialog setMessage(String value){message=value;return this;}
     BankDialog setView(View value){body=value;return this;}
+    BankDialog setHeaderActions(View... actions){headerActions=actions;return this;}
     BankDialog setNegativeButton(String label,DialogInterface.OnClickListener action){negative=label;onNegative=action;return this;}
     BankDialog setPositiveButton(String label,DialogInterface.OnClickListener action){positive=label;onPositive=action;return this;}
 
@@ -34,7 +36,7 @@ final class BankDialog {
         card.setBackground(a.outlined(a.surface,30,a.border(),1));
         LinearLayout header=a.row();header.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));header.setBackground(a.bg(a.panel,22));
         TextView heading=a.text(title,18);heading.setTypeface(a.font,Typeface.BOLD);if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        a.weighted(header,heading,1);card.addView(header);
+        a.weighted(header,heading,1);for(View action:headerActions)header.addView(action);card.addView(header);
         if(message!=null||body!=null){
             ScrollView scroll=new ScrollView(a);scroll.setClipToPadding(false);
             LinearLayout content=a.column();content.setPadding(a.dp(2),a.dp(6),a.dp(2),a.dp(8));
@@ -46,6 +48,7 @@ final class BankDialog {
         if(positive!=null)a.weighted(actions,a.button(positive,()->finish(dialog,onPositive,DialogInterface.BUTTON_POSITIVE)),1);
         if(negative!=null||positive==null){
             android.widget.Button back=a.button(negative!=null?negative:"بستن",()->finish(dialog,onNegative,DialogInterface.BUTTON_NEGATIVE));
+            if("بازگشت به ابزارها".equals(negative)){a.iconLabel(back,0xf138,negative);back.setContentDescription(negative);}
             a.tint(back,a.panel,a.ink);a.weighted(actions,back,1);
         }
         a.spaced(card,actions,8);
