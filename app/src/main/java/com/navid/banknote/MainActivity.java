@@ -21,6 +21,7 @@ import androidx.dynamicanimation.animation.SpringForce;
 
 public final class MainActivity extends Activity {
     static final Locale FA = new Locale("fa", "IR");
+    static final int VISIBLE_ROWS=4;
     static final String[] IR = {"2000000","1000000","500000","100000","50000"};
     final Map<String,Ledger> books = new HashMap<>();
     final List<String> units = new ArrayList<>();
@@ -250,13 +251,13 @@ public final class MainActivity extends Activity {
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     void copy(String s){if(s==null||s.isEmpty())return;ClipboardManager c=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(c!=null){c.setPrimaryClip(ClipData.newPlainText("BankNote",s));if(Build.VERSION.SDK_INT<33)toast("کپی شد");}}
     void hideKeyboard(){View v=getCurrentFocus();if(v!=null){((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
-    void commit(){if(draft!=null){for(int i=0;i<5;i++)book.values[i]=minor(draft[i],precision(unit)).toString();draft=null;save();}}
+    void commit(){if(draft!=null){for(int i=0;i<VISIBLE_ROWS;i++)book.values[i]=minor(draft[i],precision(unit)).toString();draft=null;save();}}
     void select(String code){hideKeyboard();commit();unit=code;book=ledger(code);save();render();}
     @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);boolean next=darkMode();if(next!=dark){tools.close();render();}}
     boolean darkMode(){return theme.equals("dark")||theme.equals("system")&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
-    AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);}
+    BankDialog dialog(){return new BankDialog(this);}
     void calc(){BigInteger n=BigInteger.ZERO, cash=BigInteger.ZERO;int p=precision(unit);
-        for(int i=0;i<5;i++){BigInteger count=number(book.counts[i][0]).multiply(BigInteger.valueOf(100)).add(number(book.counts[i][1]));n=n.add(count);cash=cash.add(count.multiply(draft==null?number(book.values[i]):minor(draft[i],p)));}
+        for(int i=0;i<VISIBLE_ROWS;i++){BigInteger count=number(book.counts[i][0]).multiply(BigInteger.valueOf(100)).add(number(book.counts[i][1]));n=n.add(count);cash=cash.add(count.multiply(draft==null?number(book.values[i]):minor(draft[i],p)));}
         String next=fmt(display(cash,p))+" "+name(unit);
         if(copyTotal!=null && !next.equals(copyTotal) && total.isLaidOut() && animationsOn()){
             heroPulse.cancel();hero.setScaleX(1.015f);heroPulse.start();
@@ -316,15 +317,15 @@ public final class MainActivity extends Activity {
             if(!active){tint(b,panel,ink);}weighted(tabs,b,1);}spaced(fields,tabs,9);
         LinearLayout header=row();for(String s:new String[]{"مبلغ اسکناس","بسته","قطعه"}){TextView h=text(s,14);h.setGravity(Gravity.CENTER);weighted(header,h,s.equals("مبلغ اسکناس")?1.5f:1);}fields.addView(header);
         EditText first=null;
-        for(int i=0;i<5;i++){final int idx=i;int p=precision(unit);LinearLayout line=row();String label="، ردیف "+local(Integer.toString(i+1));
+        for(int i=0;i<VISIBLE_ROWS;i++){final int idx=i;int p=precision(unit);LinearLayout line=row();String label="، ردیف "+local(Integer.toString(i+1));
             if(draft==null){TextView amount=text(fmt(display(number(book.values[i]),p)),15);amount.setGravity(Gravity.CENTER);amount.setMinHeight(dp(44));amount.setPadding(dp(4),0,dp(4),0);amount.setBackground(outlined(panel,11,border(),1));weighted(line,amount,1.5f);}
             else {EditText e=cashField("مبلغ اسکناس"+label,draft[i],19-p,p,s->draft[idx]=s);weighted(line,e,1.5f);if(i==0)first=e;}
             for(int j=0;j<2;j++){final int slot=j;weighted(line,cashField((j==0?"بسته":"قطعه")+label,book.counts[i][j],18,0,s->{book.counts[idx][slot]=s;save();}),1);}spaced(fields,line,4);
         }
         LinearLayout actions=row();actions.setPadding(0,dp(3),0,dp(8));final EditText focus=first;
-        weighted(actions,button(draft==null?"ویرایش مبالغ":"ذخیره مبالغ",()->{hideKeyboard();if(draft!=null){commit();render();toast("مبالغ ذخیره شد");}else{draft=new String[5];for(int i=0;i<5;i++)draft[i]=display(number(book.values[i]),precision(unit));render();EditText e=(EditText)root.findViewWithTag("firstDenom");if(e!=null){e.requestFocus();e.selectAll();e.post(()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT));}}}),1);
+        weighted(actions,button(draft==null?"ویرایش مبالغ":"ذخیره مبالغ",()->{hideKeyboard();if(draft!=null){commit();render();toast("مبالغ ذخیره شد");}else{draft=new String[VISIBLE_ROWS];for(int i=0;i<VISIBLE_ROWS;i++)draft[i]=display(number(book.values[i]),precision(unit));render();EditText e=(EditText)root.findViewWithTag("firstDenom");if(e!=null){e.requestFocus();e.selectAll();e.post(()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT));}}}),1);
         if(focus!=null)focus.setTag("firstDenom");
-        weighted(actions,button("پاک کردن شمارش",()->{hideKeyboard();dialog().setTitle("پاک کردن شمارش؟").setMessage("فقط تعداد بسته‌ها و قطعه‌ها پاک می‌شود.").setNegativeButton("انصراف",null).setPositiveButton("پاک کردن",(d,w)->{for(String[] r:book.counts)Arrays.fill(r,"");save();render();}).show();}),1);spaced(fields,actions,8);
+        weighted(actions,button("پاک کردن شمارش",()->{hideKeyboard();dialog().setTitle("پاک کردن شمارش؟").setMessage("فقط تعداد بسته‌ها و قطعه‌ها پاک می‌شود.").setNegativeButton("انصراف",null).setPositiveButton("پاک کردن",(d,w)->{for(int i=0;i<VISIBLE_ROWS;i++)Arrays.fill(book.counts[i],"");save();render();}).show();}),1);spaced(fields,actions,8);
         Button primary=(Button)actions.getChildAt(0);
         iconLabel(primary,draft==null?0xf4ca:0xf272,draft==null?"ویرایش مبالغ":"ذخیره مبالغ");
         Button clear=(Button)actions.getChildAt(1);iconLabel(clear,0xf78b,"پاک کردن شمارش");tint(clear,dark?0xff54283b:0xffffdae4,dark?0xffffcbda:0xff7a2443);

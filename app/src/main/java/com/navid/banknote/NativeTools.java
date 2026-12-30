@@ -1,6 +1,6 @@
 package com.navid.banknote;
 
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -15,7 +15,7 @@ import static com.navid.banknote.MainActivity.*;
 
 final class NativeTools {
     final MainActivity a;
-    AlertDialog active;
+    Dialog active;
     android.app.Dialog sheet;
     final Handler handler=new Handler(Looper.getMainLooper());
     final List<String> currencies=new ArrayList<>();
@@ -52,7 +52,7 @@ final class NativeTools {
         LinearLayout heading=a.row();TextView title=a.text("ابزارهای بانک‌نوت",20);title.setTypeface(a.font,android.graphics.Typeface.BOLD);
         a.weighted(heading,title,1);heading.addView(a.iconButton(0xf659,"بستن ابزارها",popup::dismiss));a.spaced(box,heading,8);
         int[] glyphs={0xf67f,0xf581,0xf360,0xf3ef,0xf56b};
-        String[] details={"تبدیل ارقام فارسی و عربی به انگلیسی","نوشتن مبلغ به حروف","آماده‌سازی متن و تاریخ چک","مقایسهٔ ساعت شهرها","انتخاب واحدهای صفحهٔ شمارش"};
+        String[] labels={"مبدل اعداد","مبلغ به حروف","چک‌یار","اختلاف ساعت","واحد پولی"};
         ScrollView list=new ScrollView(a){
             @Override protected void onMeasure(int w,int h){
                 int cap=a.dp(Math.max(100,a.getResources().getConfiguration().screenHeightDp-145));
@@ -60,22 +60,22 @@ final class NativeTools {
                 super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(cap,View.MeasureSpec.AT_MOST));
             }
         };list.setVerticalScrollBarEnabled(false);LinearLayout cards=a.column();list.addView(cards);a.spaced(box,list,2);
-        int subtle=a.dark?0xffb7c8ef:0xff425578;
         int[] tileColors=a.dark?new int[]{0xff303c75,0xff19493f,0xff54283b,0xff50401f,0xff413267}:new int[]{0xffdce5ff,0xffc4f5e6,0xffffdae4,0xffffe6ad,0xffeaddff};
         int[] iconColors=a.dark?new int[]{0xffc9d4ff,0xffb0f9e5,0xffffcbda,0xffffe5a1,0xffe5d5ff}:new int[]{0xff2d439d,0xff075446,0xff7a2443,0xff634300,0xff58358d};
+        List<View> tiles=new ArrayList<>();LinearLayout strip=null;
         for(int i=0;i<TOOLS.length;i++){
             final int index=i;
-            LinearLayout card=a.row();card.setMinimumHeight(a.dp(64));card.setPadding(a.dp(10),a.dp(8),a.dp(12),a.dp(8));
-            card.setBackground(a.pressable(a.fieldColor(),21,true));
-            TextView icon=a.text("",20);a.iconLabel(icon,glyphs[i],"");icon.setGravity(android.view.Gravity.CENTER);icon.setTextColor(iconColors[i]);icon.setBackground(a.bg(tileColors[i],15));
-            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(icon,new LinearLayout.LayoutParams(a.dp(42),a.dp(42)));
-            LinearLayout words=a.column();words.setPaddingRelative(a.dp(9),0,0,0);words.addView(a.text(TOOLS[i],15));
-            TextView hint=a.text(details[i],12);hint.setTextColor(subtle);words.addView(hint);a.weighted(card,words,1);
-            TextView arrow=a.text("‹",24);arrow.setTextDirection(View.TEXT_DIRECTION_LTR);arrow.setTextColor(subtle);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(arrow);
-            card.setFocusable(true);card.setContentDescription(TOOLS[i]+"، "+details[i]);
+            if(i%3==0){strip=a.row();strip.setGravity(android.view.Gravity.TOP);a.spaced(cards,strip,10);}
+            LinearLayout card=a.column();card.setGravity(android.view.Gravity.TOP|android.view.Gravity.CENTER_HORIZONTAL);card.setMinimumHeight(a.dp(104));card.setPadding(a.dp(2),a.dp(6),a.dp(2),a.dp(4));
+            card.setBackground(a.pressable(android.graphics.Color.TRANSPARENT,22,false));
+            TextView icon=a.text("",25);a.iconLabel(icon,glyphs[i],"");icon.setGravity(android.view.Gravity.CENTER);icon.setTextColor(iconColors[i]);icon.setBackground(a.bg(tileColors[i],40));
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(icon,new LinearLayout.LayoutParams(a.dp(60),a.dp(60)));
+            TextView name=a.text(labels[i],13);name.setGravity(android.view.Gravity.CENTER);card.addView(name,new LinearLayout.LayoutParams(-1,-2));
+            card.setFocusable(true);card.setContentDescription(TOOLS[i]);
             card.setOnClickListener(v->{popup.dismiss();switch(index){case 0:numbers();break;case 1:money();break;case 2:check();break;case 3:world();break;case 4:settings();break;}});
-            a.motion(card);a.spaced(cards,card,6);
+            a.motion(card);a.weighted(strip,card,1);tiles.add(card);
         }
+        for(int i=TOOLS.length%3;i>0&&i<3;i++)a.weighted(strip,new View(a),1);
         popup.setContentView(box);popup.setCanceledOnTouchOutside(true);
         android.view.Window w=popup.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
@@ -85,21 +85,39 @@ final class NativeTools {
         if(a.animationsOn()){
             box.setTranslationY(a.dp(64));box.setAlpha(0f);
             box.animate().translationY(0f).alpha(1f).setDuration(300).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
-            for(int i=0;i<cards.getChildCount();i++){
-                View card=cards.getChildAt(i);card.setAlpha(0f);card.setTranslationY(a.dp(18));
+            for(int i=0;i<tiles.size();i++){
+                View card=tiles.get(i);card.setAlpha(0f);card.setTranslationY(a.dp(18));
                 card.animate().alpha(1f).translationY(0f).setStartDelay(35L*i).setDuration(240).start();
             }
         }
     }
     LinearLayout body(){LinearLayout l=a.column();l.setBackgroundColor(a.surface);l.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));l.setFocusableInTouchMode(true);return l;}
-    AlertDialog show(String title,LinearLayout b){
-        ScrollView s=new ScrollView(a);s.addView(b);
-        active=a.dialog().setTitle(title).setView(s).setNegativeButton("بازگشت به ابزارها",(d,w)->menu()).show();
-        active.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);b.requestFocus();return active;
+    Dialog show(String title,LinearLayout b){
+        active=a.dialog().setTitle(title).setView(b).setNegativeButton("بازگشت به ابزارها",(d,w)->menu()).show();
+        return active;
     }
     TextView output(LinearLayout l){TextView t=a.text("",16);t.setTextIsSelectable(true);t.setPadding(0,a.dp(4),0,a.dp(4));l.addView(t);return t;}
     Spinner spinner(LinearLayout l, String label, List<String> values,int index){
-        if(!label.isEmpty())l.addView(a.text(label,14));Spinner s=new Spinner(l.getContext(),Spinner.MODE_DIALOG);s.setContentDescription(label);items(s,values,index);l.addView(s,new LinearLayout.LayoutParams(-1,a.dp(46)));return s;
+        if(!label.isEmpty())l.addView(a.text(label,14));
+        Spinner s=new Spinner(l.getContext(),Spinner.MODE_DIALOG){
+            @Override public boolean performClick(){
+                if(getCount()==0)return true;
+                ListView choices=new ListView(a);choices.setDividerHeight(0);choices.setAdapter(new ArrayAdapter<Object>(a,android.R.layout.simple_list_item_1){
+                    @Override public int getCount(){return sCount();}
+                    @Override public Object getItem(int p){return choiceAt(p);}
+                    @Override public View getView(int p,View reused,android.view.ViewGroup parent){
+                        TextView item=a.text(String.valueOf(getItem(p)),15);item.setMinHeight(a.dp(48));item.setPadding(a.dp(12),0,a.dp(12),0);
+                        if(p==currentChoice())item.setBackground(a.bg(a.panel,16));return item;
+                    }
+                });
+                int count=Math.min(6,getCount());LinearLayout options=a.column();options.addView(choices,new LinearLayout.LayoutParams(-1,a.dp(count*48)));
+                Dialog picker=a.dialog().setTitle(label.isEmpty()?"انتخاب گزینه":label).setView(options).show();
+                choices.setSelection(Math.max(0,getSelectedItemPosition()));choices.setOnItemClickListener((p,v,index,id)->{setSelection(index);picker.dismiss();});return true;
+            }
+            private int sCount(){return getCount();}
+            private Object choiceAt(int p){return getItemAtPosition(p);}
+            private int currentChoice(){return getSelectedItemPosition();}
+        };s.setBackground(a.pressable(a.panel,16,true));s.setContentDescription(label);items(s,values,index);l.addView(s,new LinearLayout.LayoutParams(-1,a.dp(46)));return s;
     }
     void items(Spinner s,List<String> values,int index){
         ArrayAdapter<String> ad=new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,values){
@@ -172,8 +190,8 @@ final class NativeTools {
         Spinner y=spinner(b,"سال",range(start,end),t[0]-start),m=spinner(b,"ماه",Arrays.asList(MONTHS),t[1]-1),d=spinner(b,"روز",range(1,31),t[2]-1);
         Runnable days=()->{int yy=start+y.getSelectedItemPosition(),mm=m.getSelectedItemPosition()+1;int max=mm<=6?31:mm<12?30:(int)(newYear(yy+1)-jalali(yy,12,1));
             if(d.getCount()!=max)items(d,range(1,max),Math.min(max-1,Math.max(0,d.getSelectedItemPosition())));};
-        listen(y,days);listen(m,days);days.run();ScrollView sc=new ScrollView(a);sc.addView(b);
-        AlertDialog picker=a.dialog().setTitle("انتخاب تاریخ شمسی").setView(sc).setNegativeButton("انصراف",null).setPositiveButton("تأیید تاریخ",(dialog,w)->callback.set(jalali(start+y.getSelectedItemPosition(),m.getSelectedItemPosition()+1,d.getSelectedItemPosition()+1))).show();picker.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        listen(y,days);listen(m,days);days.run();
+        a.dialog().setTitle("انتخاب تاریخ شمسی").setView(b).setNegativeButton("انصراف",null).setPositiveButton("تأیید تاریخ",(dialog,w)->callback.set(jalali(start+y.getSelectedItemPosition(),m.getSelectedItemPosition()+1,d.getSelectedItemPosition()+1))).show();
     }
     interface DateChange{void set(long date);}
     static String checkMoney(String raw,boolean toman){Matcher m=Pattern.compile("^([0-9]{1,20}|[0-9]{1,3}(?:[,٬][0-9]{3})+)(?:\\.([0-9]?))?$").matcher(cleanInput(raw));if(!m.matches()||(!toman&&m.group(2)!=null))return "";
@@ -208,7 +226,7 @@ final class NativeTools {
             void update(){int p=country.getSelectedItemPosition();ids.clear();List<String> cities=new ArrayList<>();JSONArray arr=p<0?null:data.optJSONArray(keys.get(p));if(arr!=null)for(int i=0;i<arr.length();i++){String id=arr.optString(i);if(available.contains(id)){ids.add(id);cities.add(city(id));}}items(zone,cities,0);zone.setVisibility(cities.size()>1?View.VISIBLE:View.GONE);}
             TimeZone tz(){int p=zone.getSelectedItemPosition();return p<0||p>=ids.size()?null:TimeZone.getTimeZone(ids.get(p));}
         }
-        Side first=new Side("کشور اول","IR"),second=new Side("کشور دوم","TR");TextView info=output(b);AlertDialog dialog=show(TOOLS[3],b);
+        Side first=new Side("کشور اول","IR"),second=new Side("کشور دوم","TR");TextView info=output(b);Dialog dialog=show(TOOLS[3],b);
         SimpleDateFormat clock=new SimpleDateFormat("HH:mm:ss",Locale.US);Runnable tick=new Runnable(){public void run(){if(!dialog.isShowing())return;Date now=new Date();TimeZone x=first.tz(),y=second.tz();
             for(Side side:new Side[]{first,second}){TimeZone z=side.tz();if(z!=null)clock.setTimeZone(z);side.clock.setText(z==null?"در دسترس نیست":local(clock.format(now)));}
             if(x==null||y==null)info.setText("منطقهٔ زمانی در دسترس نیست.");else {int delta=(y.getOffset(now.getTime())-x.getOffset(now.getTime()))/60000;int h=Math.abs(delta)/60,m=Math.abs(delta)%60;String distance=(h>0?local(""+h)+" ساعت":"")+(h>0&&m>0?" و ":"")+(m>0?local(""+m)+" دقیقه":"");info.setText(delta==0?"ساعت دو منطقه یکسان است.":"کشور دوم "+distance+" از کشور اول "+(delta>0?"جلوتر":"عقب‌تر")+" است.");}handler.postDelayed(this,1000);}};
