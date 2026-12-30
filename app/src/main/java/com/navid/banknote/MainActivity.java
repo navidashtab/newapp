@@ -16,6 +16,8 @@ import android.widget.*;
 import java.math.*;
 import java.util.*;
 import org.json.*;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 public final class MainActivity extends Activity {
     static final Locale FA = new Locale("fa", "IR");
@@ -33,6 +35,9 @@ public final class MainActivity extends Activity {
     String[] draft;
     LinearLayout root;
     TextView total, pieces;
+    Button themeButton;
+    View hero;
+    SpringAnimation heroPulse;
     String copyTotal;
     boolean dark;
     int ink, surface, panel, accent, buttonInk;
@@ -144,7 +149,29 @@ public final class MainActivity extends Activity {
         Button b=new Button(this);b.setAllCaps(false);b.setTypeface(font);b.setText(s);b.setTextSize(13);
         b.setTextColor(buttonInk);b.setBackground(pressable(accent,BUTTON_RADIUS,false));b.setMinimumWidth(0);b.setMinWidth(0);
         b.setStateListAnimator(null); b.setElevation(0); b.setGravity(Gravity.CENTER);
-        b.setMinimumHeight(dp(48));b.setMinHeight(dp(48));b.setPadding(dp(12),dp(8),dp(12),dp(8));b.setOnClickListener(v->action.run());return b;
+        b.setMinimumHeight(dp(48));b.setMinHeight(dp(48));b.setPadding(dp(12),dp(8),dp(12),dp(8));motion(b);b.setOnClickListener(v->action.run());return b;
+    }
+    void motion(View v){
+        SpringAnimation x=spring(v,SpringAnimation.SCALE_X), y=spring(v,SpringAnimation.SCALE_Y);
+        v.setOnTouchListener((view,event)->{
+            float scale=0f;
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN: scale=.94f;break;
+                case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: scale=1f;break;
+            }
+            if(scale!=0 && animationsOn()){x.animateToFinalPosition(scale);y.animateToFinalPosition(scale);}return false;
+        });
+    }
+    boolean animationsOn(){return Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled();}
+    SpringAnimation spring(View v, androidx.dynamicanimation.animation.FloatPropertyCompat<View> property){
+        return new SpringAnimation(v,property).setSpring(new SpringForce(1f).setDampingRatio(.58f).setStiffness(540f));
+    }
+    GradientDrawable gradient(int radius,int... colors){
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TR_BL,colors);d.setCornerRadius(dp(radius));return d;
+    }
+    void tint(Button b,int background,int foreground){b.setBackground(pressable(background,BUTTON_RADIUS,false));b.setTextColor(foreground);}
+    TextView chip(String value,int color,int background){
+        TextView view=text(value,12);view.setGravity(Gravity.CENTER);view.setTextColor(color);view.setBackground(bg(background,18));view.setPadding(dp(11),dp(4),dp(11),dp(4));return view;
     }
     void iconLabel(TextView v,int glyph,String label){
         String icon=String.valueOf((char)glyph);
@@ -165,8 +192,8 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=28){view.setOutlineAmbientShadowColor(0xff352354);view.setOutlineSpotShadowColor(0xff352354);}
     }
     GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
-    int border(){return dark?0xff614e76:0xffd9cbe8;}
-    int fieldColor(){return dark?0xff21192d:0xffffffff;}
+    int border(){return dark?0xff425275:0xffccd8f5;}
+    int fieldColor(){return dark?0xff1d2945:0xffffffff;}
     GradientDrawable outlined(int color,int radius,int stroke,int width){GradientDrawable d=bg(color,radius);d.setStroke(dp(width),stroke);return d;}
     android.graphics.drawable.Drawable pressable(int color,int radius,boolean bordered){
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(color==accent?0x33000000:(dark?0x33ffffff:0x2262409c)),bordered?outlined(color,radius,border(),1):bg(color,radius),null);
@@ -230,15 +257,22 @@ public final class MainActivity extends Activity {
     AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);}
     void calc(){BigInteger n=BigInteger.ZERO, cash=BigInteger.ZERO;int p=precision(unit);
         for(int i=0;i<5;i++){BigInteger count=number(book.counts[i][0]).multiply(BigInteger.valueOf(100)).add(number(book.counts[i][1]));n=n.add(count);cash=cash.add(count.multiply(draft==null?number(book.values[i]):minor(draft[i],p)));}
-        copyTotal=fmt(display(cash,p))+" "+name(unit);total.setText(copyTotal);pieces.setText(fmt(n.toString())+" برگ");
+        String next=fmt(display(cash,p))+" "+name(unit);
+        if(copyTotal!=null && !next.equals(copyTotal) && total.isLaidOut() && animationsOn()){
+            heroPulse.cancel();hero.setScaleX(1.015f);heroPulse.start();
+        }
+        copyTotal=next;total.setText(copyTotal);pieces.setText(fmt(n.toString())+" برگ");
     }
     void toggleTheme(){
         hideKeyboard();
         final FrameLayout content=findViewById(android.R.id.content);
         View previous=content.findViewWithTag("themeOverlay");if(previous!=null){previous.animate().cancel();content.removeView(previous);}
         final int y=cashScroll.getScrollY();
+        int[] center=new int[2], origin=new int[2];
+        themeButton.getLocationInWindow(center);root.getLocationInWindow(origin);
+        int cx=center[0]-origin[0]+themeButton.getWidth()/2, cy=center[1]-origin[1]+themeButton.getHeight()/2;
         android.graphics.Bitmap frame=null;
-        if(root.getWidth()>0 && root.getHeight()>0 && (long)root.getWidth()*root.getHeight()<=5000000L){
+        if(animationsOn() && root.getWidth()>0 && root.getHeight()>0 && (long)root.getWidth()*root.getHeight()<=5000000L){
             frame=android.graphics.Bitmap.createBitmap(root.getWidth(),root.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
             root.draw(new android.graphics.Canvas(frame));
         }
@@ -248,28 +282,38 @@ public final class MainActivity extends Activity {
             ImageView overlay=new ImageView(this);overlay.setTag("themeOverlay");overlay.setImageBitmap(frame);
             overlay.setScaleType(ImageView.ScaleType.FIT_XY);overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             content.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
-            overlay.animate().alpha(0f).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->content.removeView(overlay)).start();
+            overlay.post(()->{
+                if(overlay.getParent()!=content)return;
+                float radius=(float)Math.hypot(Math.max(cx,overlay.getWidth()-cx),Math.max(cy,overlay.getHeight()-cy));
+                android.animation.Animator reveal=ViewAnimationUtils.createCircularReveal(overlay,cx,cy,radius,0f);
+                reveal.setDuration(440);reveal.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                reveal.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){content.removeView(overlay);}});
+                reveal.start();
+            });
         }
     }
     void render(){
-        dark=darkMode();ink=dark?0xfff4edff:0xff241831;surface=dark?0xff181320:0xfff8f6fc;panel=dark?0xff302343:0xffeee7fa;accent=dark?0xffd6bbff:0xff6039a1;buttonInk=dark?0xff27163f:Color.WHITE;
+        dark=darkMode();ink=dark?0xffeff6ff:0xff132445;surface=dark?0xff10172b:0xfff0f4ff;panel=dark?0xff283759:0xffe2ebff;accent=dark?0xffa9bcff:0xff384ad8;buttonInk=dark?0xff152450:Color.WHITE;
         getWindow().setStatusBarColor(Build.VERSION.SDK_INT>=23?surface:0xff181321);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT>=26?surface:0xff181321);
         getWindow().getDecorView().setSystemUiVisibility(dark?0:(Build.VERSION.SDK_INT>=23?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:0)|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
-        root=column();root.setPadding(dp(14),dp(6),dp(14),0);root.setBackgroundColor(surface);root.setFocusableInTouchMode(true);setContentView(root);
-        LinearLayout bar=row();TextView title=text("بانک‌نوت",20);title.setTypeface(font,Typeface.BOLD);weighted(bar,title,1);
-        bar.addView(iconButton(0xf5db,"ابزارها",()->{hideKeyboard();tools.menu();}));
-        Button themeButton=iconButton(dark?0xf5a2:0xf496,dark?"حالت روشن":"حالت تاریک",this::toggleTheme);
+        root=column();root.setPadding(dp(16),dp(8),dp(16),0);root.setBackground(gradient(0,surface,dark?0xff1b2040:0xfff7f1ff));root.setFocusableInTouchMode(true);setContentView(root);
+        LinearLayout bar=row();LinearLayout brand=column();TextView title=text("بانک‌نوت",24);title.setTypeface(font,Typeface.BOLD);brand.addView(title);brand.addView(text("دستیار شمارش وجه نقد",11));weighted(bar,brand,1);
+        Button toolsButton=iconButton(0xf5db,"ابزارها",()->{hideKeyboard();tools.menu();});tint(toolsButton,dark?0xff19493f:0xffc4f5e6,dark?0xffb0f9e5:0xff075446);bar.addView(toolsButton);
+        themeButton=iconButton(dark?0xf5a2:0xf496,dark?"حالت روشن":"حالت تاریک",this::toggleTheme);tint(themeButton,dark?0xff50401f:0xffffe6ad,dark?0xffffe5a1:0xff634300);
         LinearLayout.LayoutParams themeParams=new LinearLayout.LayoutParams(dp(48),-2);themeParams.setMargins(dp(5),0,dp(5),0);bar.addView(themeButton,themeParams);
         bar.addView(iconButton(0xf505,"راهنما",()->dialog().setTitle("راهنما و درباره").setMessage("هر بسته ۱۰۰ برگ است. برای تغییر مبلغ هر ردیف، ویرایش مبالغ را بزنید.\n\nنوشته‌شده توسط نوید آشتاب").setPositiveButton("بستن",null).show()));spaced(root,bar,4);
-        LinearLayout summary=column();summary.setBackground(outlined(panel,28,border(),1));summary.setPadding(dp(16),dp(6),dp(16),dp(8));lift(summary,3);
-        TextView caption=text("مجموع وجه نقد",14);summary.addView(caption);
-        LinearLayout head=row();total=text("",25);total.setTypeface(font,Typeface.BOLD);total.setTextIsSelectable(true);weighted(head,total,1);head.addView(iconButton(0xf759,"کپی مجموع",()->copy(copyTotal)));summary.addView(head);
-        pieces=text("",13);summary.addView(pieces);spaced(root,summary,10);
+        LinearLayout summary=column();hero=summary;heroPulse=spring(hero,SpringAnimation.SCALE_X);
+        summary.setBackground(gradient(30,dark?0xff30338c:0xff2b45cd,dark?0xff36245c:0xff642daa));summary.setPadding(dp(16),dp(12),dp(16),dp(12));lift(summary,5);
+        LinearLayout heroTop=row();TextView caption=text("موجودی شمارش‌شده",14);caption.setTextColor(0xffeff1ff);weighted(heroTop,caption,1);
+        TextView currency=chip(unit,0xffffffff,0x33ffffff);currency.setTextDirection(View.TEXT_DIRECTION_LTR);heroTop.addView(currency);summary.addView(heroTop);
+        LinearLayout head=row();total=text("",29);total.setTypeface(font,Typeface.BOLD);total.setTextColor(Color.WHITE);total.setTextIsSelectable(true);weighted(head,total,1);
+        Button copy=iconButton(0xf759,"کپی مجموع",()->copy(copyTotal));tint(copy,0x30ffffff,Color.WHITE);head.addView(copy);summary.addView(head);
+        LinearLayout meta=row();pieces=chip("",0xffbaffea,0x28ffffff);meta.addView(pieces);summary.addView(meta);spaced(root,summary,13);
         ScrollView scroll=cashScroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout fields=column();fields.setPadding(0,dp(4),0,dp(18));scroll.addView(fields);
-        TextView intro=text("ورودی اسکناس‌ها · هر بسته ۱۰۰ برگ",14);spaced(fields,intro,7);
-        LinearLayout tabs=row();for(String u:units){Button b=button(name(u),()->select(u));
+        LinearLayout section=row();TextView intro=text("شمارش اسکناس",17);intro.setTypeface(font,Typeface.BOLD);weighted(section,intro,1);section.addView(chip("بستهٔ ۱۰۰ برگی",ink,panel));spaced(fields,section,9);
+        LinearLayout tabs=row();tabs.setBackground(bg(panel,28));tabs.setPadding(dp(3),dp(4),dp(3),dp(4));for(String u:units){Button b=button(name(u),()->select(u));
             boolean active=u.equals(unit);b.setEnabled(!active);b.setSelected(active);
-            if(!active){b.setBackground(pressable(fieldColor(),BUTTON_RADIUS,true));b.setTextColor(ink);}weighted(tabs,b,1);}spaced(fields,tabs,6);
+            if(!active){tint(b,panel,ink);}weighted(tabs,b,1);}spaced(fields,tabs,9);
         LinearLayout header=row();for(String s:new String[]{"مبلغ اسکناس","بسته","قطعه"}){TextView h=text(s,14);h.setGravity(Gravity.CENTER);weighted(header,h,s.equals("مبلغ اسکناس")?1.5f:1);}fields.addView(header);
         EditText first=null;
         for(int i=0;i<5;i++){final int idx=i;int p=precision(unit);LinearLayout line=row();String label="، ردیف "+local(Integer.toString(i+1));
@@ -283,8 +327,8 @@ public final class MainActivity extends Activity {
         weighted(actions,button("پاک کردن شمارش",()->{hideKeyboard();dialog().setTitle("پاک کردن شمارش؟").setMessage("فقط تعداد بسته‌ها و قطعه‌ها پاک می‌شود.").setNegativeButton("انصراف",null).setPositiveButton("پاک کردن",(d,w)->{for(String[] r:book.counts)Arrays.fill(r,"");save();render();}).show();}),1);spaced(fields,actions,8);
         Button primary=(Button)actions.getChildAt(0);
         iconLabel(primary,draft==null?0xf4ca:0xf272,draft==null?"ویرایش مبالغ":"ذخیره مبالغ");
-        Button clear=(Button)actions.getChildAt(1);iconLabel(clear,0xf78b,"پاک کردن شمارش");clear.setBackground(pressable(fieldColor(),BUTTON_RADIUS,true));clear.setTextColor(ink);
-        for(Button b:new Button[]{primary,clear}){b.setMinHeight(dp(52));b.setPadding(dp(12),dp(9),dp(12),dp(9));lift(b,b==primary?4:2);}
-        compactOnKeyboard(root,bar,caption,pieces,intro,tabs);root.requestFocus();calc();
+        Button clear=(Button)actions.getChildAt(1);iconLabel(clear,0xf78b,"پاک کردن شمارش");tint(clear,dark?0xff54283b:0xffffdae4,dark?0xffffcbda:0xff7a2443);
+        for(Button b:new Button[]{primary,clear}){b.setMinHeight(dp(54));b.setPadding(dp(10),dp(9),dp(10),dp(9));lift(b,b==primary?4:2);}
+        compactOnKeyboard(root,bar,heroTop,meta,section,tabs);root.requestFocus();calc();
     }
 }

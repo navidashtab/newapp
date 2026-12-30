@@ -60,19 +60,21 @@ final class NativeTools {
                 super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(cap,View.MeasureSpec.AT_MOST));
             }
         };list.setVerticalScrollBarEnabled(false);LinearLayout cards=a.column();list.addView(cards);a.spaced(box,list,2);
-        int subtle=a.dark?0xffcdbfdd:0xff655873;
+        int subtle=a.dark?0xffb7c8ef:0xff425578;
+        int[] tileColors=a.dark?new int[]{0xff303c75,0xff19493f,0xff54283b,0xff50401f,0xff413267}:new int[]{0xffdce5ff,0xffc4f5e6,0xffffdae4,0xffffe6ad,0xffeaddff};
+        int[] iconColors=a.dark?new int[]{0xffc9d4ff,0xffb0f9e5,0xffffcbda,0xffffe5a1,0xffe5d5ff}:new int[]{0xff2d439d,0xff075446,0xff7a2443,0xff634300,0xff58358d};
         for(int i=0;i<TOOLS.length;i++){
             final int index=i;
             LinearLayout card=a.row();card.setMinimumHeight(a.dp(64));card.setPadding(a.dp(10),a.dp(8),a.dp(12),a.dp(8));
             card.setBackground(a.pressable(a.fieldColor(),21,true));
-            TextView icon=a.text("",20);a.iconLabel(icon,glyphs[i],"");icon.setGravity(android.view.Gravity.CENTER);icon.setTextColor(a.accent);icon.setBackground(a.bg(a.panel,15));
+            TextView icon=a.text("",20);a.iconLabel(icon,glyphs[i],"");icon.setGravity(android.view.Gravity.CENTER);icon.setTextColor(iconColors[i]);icon.setBackground(a.bg(tileColors[i],15));
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(icon,new LinearLayout.LayoutParams(a.dp(42),a.dp(42)));
             LinearLayout words=a.column();words.setPaddingRelative(a.dp(9),0,0,0);words.addView(a.text(TOOLS[i],15));
             TextView hint=a.text(details[i],12);hint.setTextColor(subtle);words.addView(hint);a.weighted(card,words,1);
             TextView arrow=a.text("‹",24);arrow.setTextDirection(View.TEXT_DIRECTION_LTR);arrow.setTextColor(subtle);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(arrow);
             card.setFocusable(true);card.setContentDescription(TOOLS[i]+"، "+details[i]);
             card.setOnClickListener(v->{popup.dismiss();switch(index){case 0:numbers();break;case 1:money();break;case 2:check();break;case 3:world();break;case 4:settings();break;}});
-            a.spaced(cards,card,6);
+            a.motion(card);a.spaced(cards,card,6);
         }
         popup.setContentView(box);popup.setCanceledOnTouchOutside(true);
         android.view.Window w=popup.getWindow();
@@ -80,7 +82,14 @@ final class NativeTools {
         w.setGravity(android.view.Gravity.BOTTOM);w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.4f);w.setWindowAnimations(0);
         popup.setOnDismissListener(d->{if(sheet==popup)sheet=null;});
         popup.show();w.setLayout(-1,-2);
-        box.setTranslationY(a.dp(48));box.setAlpha(0f);box.animate().translationY(0f).alpha(1f).setDuration(230).start();
+        if(a.animationsOn()){
+            box.setTranslationY(a.dp(64));box.setAlpha(0f);
+            box.animate().translationY(0f).alpha(1f).setDuration(300).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
+            for(int i=0;i<cards.getChildCount();i++){
+                View card=cards.getChildAt(i);card.setAlpha(0f);card.setTranslationY(a.dp(18));
+                card.animate().alpha(1f).translationY(0f).setStartDelay(35L*i).setDuration(240).start();
+            }
+        }
     }
     LinearLayout body(){LinearLayout l=a.column();l.setBackgroundColor(a.surface);l.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));l.setFocusableInTouchMode(true);return l;}
     AlertDialog show(String title,LinearLayout b){
