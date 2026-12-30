@@ -117,16 +117,24 @@ final class NativeTools {
                     }
                 };choices.setAdapter(adapter);
                 int count=Math.min(6,getCount());LinearLayout options=a.column();
+                TextView empty=a.text("کشوری پیدا نشد.",15);empty.setGravity(android.view.Gravity.CENTER);empty.setVisibility(View.GONE);
                 if(countryCodes!=null){
                     LinearLayout search=a.row();TextView icon=a.text("",18);a.iconLabel(icon,0xf52a,"");icon.setPadding(a.dp(8),0,a.dp(8),0);search.addView(icon);
                     EditText query=a.field("جست‌وجوی کشور","",0,false,false);query.setHint("نام کشور یا کد آن");a.weighted(search,query,1);options.addView(search);
                     watch(query,raw->{String q=searchKey(raw);matches.clear();for(int i=0;i<countryCodes.size();i++){
                         String code=countryCodes.get(i);if(searchKey(region(code)).contains(q)||searchKey(new Locale("",code).getDisplayCountry(Locale.ENGLISH)).contains(q)||searchKey(code).contains(q))matches.add(i);
-                    }adapter.notifyDataSetChanged();choices.setSelection(0);});
+                    }adapter.notifyDataSetChanged();empty.setVisibility(matches.isEmpty()?View.VISIBLE:View.GONE);choices.setVisibility(matches.isEmpty()?View.GONE:View.VISIBLE);if(!matches.isEmpty())choices.setSelection(0);});
                 }
-                options.addView(choices,new LinearLayout.LayoutParams(-1,a.dp(count*48)));
-                Dialog picker=a.dialog().setTitle(label.isEmpty()?"انتخاب گزینه":label).setView(options).show();
-                choices.setSelection(Math.max(0,getSelectedItemPosition()));choices.setOnItemClickListener((p,v,i,id)->{setSelection(matches.get(i));picker.dismiss();});return true;
+                BankDialog chrome=a.dialog().setTitle(label.isEmpty()?"انتخاب گزینه":label);
+                if(countryCodes!=null){
+                    LinearLayout.LayoutParams listArea=new LinearLayout.LayoutParams(-1,0,1);listArea.topMargin=a.dp(8);options.addView(choices,listArea);
+                    options.addView(empty,new LinearLayout.LayoutParams(-1,0,1));chrome.setFixedBody(options).setNegativeButton("انصراف",null);
+                }else{options.addView(choices,new LinearLayout.LayoutParams(-1,a.dp(count*48)));chrome.setView(options);}
+                Dialog picker=chrome.show();
+                choices.setSelection(Math.max(0,getSelectedItemPosition()));choices.setOnItemClickListener((p,v,i,id)->{
+                    if(countryCodes!=null)((android.view.inputmethod.InputMethodManager)a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(options.getWindowToken(),0);
+                    setSelection(matches.get(i));picker.dismiss();
+                });return true;
             }
             private int sCount(){return getCount();}
             private Object choiceAt(int p){return getItemAtPosition(p);}
@@ -151,7 +159,26 @@ final class NativeTools {
         return spinner(l,label,labels,Math.max(0,currencies.indexOf(code)+(optional?1:0)));
     }
     String selected(Spinner s,boolean optional){int i=s.getSelectedItemPosition()-(optional?1:0);return i<0?"":currencies.get(i);}
-    void buttons(LinearLayout l,Button... buttons){LinearLayout r=a.row();for(Button b:buttons)a.weighted(r,b,1);l.addView(r);}
+    void buttons(LinearLayout l,Button... buttons){LinearLayout r=a.row();for(Button b:buttons){
+        b.setSingleLine(true);b.setEllipsize(android.text.TextUtils.TruncateAt.END);b.setPadding(a.dp(6),0,a.dp(6),0);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,a.dp(48),1);p.setMargins(a.dp(3),0,a.dp(3),0);r.addView(b,p);
+    }l.addView(r);}
+    interface ToggleChange{void accept(boolean second);}
+    void unitToggle(LinearLayout parent,String label,String first,String second,boolean initial,ToggleChange change){
+        parent.addView(a.text(label,13));LinearLayout row=a.row();row.setBackground(a.bg(a.panel,14));row.setPadding(a.dp(10),0,a.dp(10),0);
+        TextView left=a.text(first,14),right=a.text(second,14);left.setGravity(android.view.Gravity.CENTER);right.setGravity(android.view.Gravity.CENTER);
+        Switch toggle=new Switch(a);toggle.setShowText(false);toggle.setChecked(initial);
+        int[][] states={{android.R.attr.state_checked},{}};
+        toggle.setThumbTintList(new android.content.res.ColorStateList(states,new int[]{a.accent,a.ink}));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(states,new int[]{a.accent,a.border()}));
+        Runnable mark=()->{boolean on=toggle.isChecked();left.setTypeface(a.font,on?0:1);right.setTypeface(a.font,on?1:0);toggle.setContentDescription(label+": "+(on?second:first));};
+        toggle.setOnCheckedChangeListener((v,on)->{mark.run();change.accept(on);});mark.run();
+        left.setOnClickListener(v->toggle.setChecked(false));right.setOnClickListener(v->toggle.setChecked(true));
+        row.addView(left,new LinearLayout.LayoutParams(0,-1,1));row.addView(toggle,new LinearLayout.LayoutParams(-2,-1));row.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+        parent.addView(row,new LinearLayout.LayoutParams(-1,a.dp(48)));
+    }
+    LinearLayout section(LinearLayout parent){LinearLayout box=a.column();box.setBackground(a.outlined(a.surface,16,a.border(),1));box.setPadding(a.dp(10),a.dp(8),a.dp(10),a.dp(10));a.spaced(parent,box,8);return box;}
+    void title(LinearLayout box,String label){TextView t=a.text(label,15);t.setTypeface(a.font,android.graphics.Typeface.BOLD);a.spaced(box,t,4); }
     Button action(int glyph,String label,Runnable click){Button b=a.button(label,click);a.iconLabel(b,glyph,label);b.setContentDescription(label);return b;}
     static String persianDigits(CharSequence text){return local(latin(text.toString()).replaceAll("[^0-9]",""));}
     void numbers(){LinearLayout b=body();EditText in=a.field("اعداد فارسی","",0,false,false);
@@ -185,10 +212,7 @@ final class NativeTools {
         Runnable refresh=()->{String raw=in.getText().toString(),s=moneyWords(raw,code[0]);out.setText(s);copy.setEnabled(!s.isEmpty());in.setError(s.isEmpty()&&!raw.isEmpty()?"حداکثر ۲۱ رقم صحیح و ۶ رقم اعشار":null);};
         if(units.size()==2){
             if(!units.contains(code[0]))code[0]=units.get(0);
-            b.addView(a.text("واحد پول",14));LinearLayout toggle=a.row();Button[] segments=new Button[2];
-            Runnable paint=()->{for(int i=0;i<2;i++){boolean on=units.get(i).equals(code[0]);segments[i].setSelected(on);a.tint(segments[i],on?a.accent:a.panel,on?a.buttonInk:a.ink);}};
-            for(int i=0;i<2;i++){String value=units.get(i);segments[i]=a.button(name(value),()->{code[0]=value;a.wordUnit=value;a.save();paint.run();refresh.run();});a.weighted(toggle,segments[i],1);}
-            paint.run();b.addView(toggle);
+            unitToggle(b,"واحد پول",name(units.get(0)),name(units.get(1)),code[0].equals(units.get(1)),on->{code[0]=units.get(on?1:0);a.wordUnit=code[0];a.save();refresh.run();});
         }else{
             Spinner currency=currency(b,"واحد پول",code[0],false);listen(currency,()->{code[0]=selected(currency,false);a.wordUnit=code[0];a.save();refresh.run();});
         }
@@ -235,22 +259,23 @@ final class NativeTools {
         String tmWords=rem==0?words(quot)+" تومان":(quot.equals("0")?"":words(quot)+" تومان و ")+SMALL[rem]+" ریال";
         return fmt(rial)+" ریال\n"+words(rial)+" ریال\n"+fmt(tm)+" تومان\n"+tmWords;
     }
-    void check(){LinearLayout b=body();long[] date={Long.MIN_VALUE};String[] share={"",""};TextView dateOut=a.text("",16);
+    void check(){LinearLayout b=body();long[] date={Long.MIN_VALUE};String[] share={"",""};boolean[] toman={false};
+        LinearLayout dates=section(b);title(dates,"تاریخ سررسید");TextView dateOut=a.text("",14);
         final Runnable[] refreshDate=new Runnable[1];
-        Button calendar=a.iconButton(0xf1e8,"انتخاب تاریخ شمسی",()->datePicker(date[0]==Long.MIN_VALUE?today():date[0],x->{date[0]=x;refreshDate[0].run();}));
-        Button todayButton=a.iconButton(0xf1e2,"امروز",()->{date[0]=today();refreshDate[0].run();});
-        b.addView(dateOut);boolean[] toman={false};b.addView(a.text("واحد مبلغ چک",14));
-        Button unit=action(0xf282,"ریال",()->{});a.tint(unit,a.panel,a.ink);b.addView(unit);
-        unit.setOnClickListener(v->{PopupMenu menu=new PopupMenu(a,unit);menu.getMenu().add(0,1,0,"ریال");menu.getMenu().add(0,2,1,"تومان");
-            menu.getMenu().setGroupCheckable(0,true,true);menu.getMenu().findItem(toman[0]?2:1).setChecked(true);
-            menu.setOnMenuItemClickListener(item->{toman[0]=item.getItemId()==2;String name=item.getTitle().toString();a.iconLabel(unit,0xf282,name);unit.setContentDescription("واحد مبلغ چک: "+name);refreshDate[0].run();return true;});menu.show();});
-        EditText amount=a.amountField("مبلغ چک",1,false);b.addView(amount);TextView cash=output(b);
-        Button copy=action(0xf759,"کپی تاریخ و مبلغ",()->a.copy(share[0]+(!share[0].isEmpty()&&!share[1].isEmpty()?"\n\n":"")+share[1]));
+        Button calendar=action(0xf1e8,"انتخاب تاریخ",()->datePicker(date[0]==Long.MIN_VALUE?today():date[0],x->{date[0]=x;refreshDate[0].run();}));
+        Button todayButton=action(0xf1e2,"امروز",()->{date[0]=today();refreshDate[0].run();});a.tint(todayButton,a.panel,a.ink);
+        a.spaced(dates,dateOut,6);buttons(dates,calendar,todayButton);
+        LinearLayout amounts=section(b);title(amounts,"مبلغ چک");
+        EditText amount=a.amountField("مبلغ چک",1,false);amount.setHint("مبلغ به ریال");
+        unitToggle(amounts,"واحد ورود مبلغ","ریال","تومان",false,on->{toman[0]=on;amount.setHint(on?"مبلغ به تومان":"مبلغ به ریال");refreshDate[0].run();});
+        a.spaced(amounts,amount,8);LinearLayout result=section(b);title(result,"پیش‌نمایش متن چک");TextView cash=output(result);
+        Button copy=action(0xf759,"کپی متن چک",()->a.copy(share[0]+(!share[0].isEmpty()&&!share[1].isEmpty()?"\n\n":"")+share[1]));
         Runnable refresh=()->{share[0]="";String delta="";if(date[0]!=Long.MIN_VALUE){int[] p=parts(date[0]);String n=local(String.format(Locale.US,"%d/%02d/%02d",p[0],p[1],p[2]));String d=words(""+p[2]);d=d.endsWith("سه")?d.substring(0,d.length()-2)+"سوم":d.endsWith("سی")?d+"‌ام":d+"م";
                 share[0]="تاریخ سررسید: "+n+"\nتاریخ به حروف: "+d+" "+MONTHS[p[1]-1]+" "+words(""+p[0]);long gap=date[0]-today();delta="\n"+(gap==0?"سررسید امروز است":local(""+Math.abs(gap))+" روز "+(gap>0?"تا سررسید":"از سررسید گذشته"));}
-            dateOut.setText(share[0]+delta);dateOut.setVisibility(share[0].isEmpty()?View.GONE:View.VISIBLE);String raw=amount.getText().toString();share[1]=checkMoney(raw,toman[0]);cash.setText(share[1]);amount.setError(!raw.isEmpty()&&share[1].isEmpty()?"مبلغ چک معتبر نیست.":null);copy.setEnabled(!share[0].isEmpty()||!share[1].isEmpty());};
-        watch(amount,s->refresh.run());buttons(b,copy,action(0xf78b,"پاک کردن",()->{date[0]=Long.MIN_VALUE;amount.setText("");refresh.run();}));
-        refreshDate[0]=refresh;show(TOOLS[2],b,calendar,todayButton);refresh.run();
+            dateOut.setText(share[0].isEmpty()?"هنوز تاریخی انتخاب نشده":share[0]+delta);String raw=amount.getText().toString();share[1]=checkMoney(raw,toman[0]);cash.setText(share[1]);result.setVisibility(share[1].isEmpty()?View.GONE:View.VISIBLE);amount.setError(!raw.isEmpty()&&share[1].isEmpty()?"مبلغ چک معتبر نیست.":null);copy.setEnabled(!share[0].isEmpty()||!share[1].isEmpty());};
+        Button clear=action(0xf78b,"پاک کردن",()->{date[0]=Long.MIN_VALUE;amount.setText("");refresh.run();});a.tint(clear,a.panel,a.ink);
+        watch(amount,s->refresh.run());buttons(b,copy,clear);
+        refreshDate[0]=refresh;show(TOOLS[2],b);refresh.run();
     }
     JSONObject zones(){try(InputStream in=a.getAssets().open("timezones.json");ByteArrayOutputStream out=new ByteArrayOutputStream()){
         byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return new JSONObject(out.toString("UTF-8"));
@@ -264,7 +289,7 @@ final class NativeTools {
         Collator fa=Collator.getInstance(FA);Collections.sort(keys,(x,y)->fa.compare(region(x),region(y)));for(String k:keys)labels.add(region(k)+"  "+flag(k));
         Set<String> available=new HashSet<>(Arrays.asList(TimeZone.getAvailableIDs()));
         class Side {Spinner country,zone; TextView clock; List<String> ids=new ArrayList<>();
-            Side(String caption,String init){country=picker(b,caption,labels,Math.max(0,keys.indexOf(init)),keys);zone=spinner(b,"شهر یا منطقه",Collections.emptyList(),0);clock=output(b);listen(country,this::update);update();}
+            Side(String caption,String init){LinearLayout card=section(b);country=picker(card,caption,labels,Math.max(0,keys.indexOf(init)),keys);zone=spinner(card,"شهر یا منطقه",Collections.emptyList(),0);clock=output(card);clock.setTextSize(23);clock.setTypeface(a.font,android.graphics.Typeface.BOLD);listen(country,this::update);update();}
             void update(){int p=country.getSelectedItemPosition();ids.clear();List<String> cities=new ArrayList<>();JSONArray arr=p<0?null:data.optJSONArray(keys.get(p));if(arr!=null)for(int i=0;i<arr.length();i++){String id=arr.optString(i);if(available.contains(id)){ids.add(id);cities.add(city(id));}}items(zone,cities,0);zone.setVisibility(cities.size()>1?View.VISIBLE:View.GONE);}
             TimeZone tz(){int p=zone.getSelectedItemPosition();return p<0||p>=ids.size()?null:TimeZone.getTimeZone(ids.get(p));}
         }
